@@ -1,7 +1,7 @@
 {
   "name": "webforms-ecommerce-generator",
   "version": "1.0.0",
-  "description": "ASP.NET WebForms E-Commerce Code Generator",
+  "description": "ASP.NET WebForms 商城网站通用代码生成器",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
