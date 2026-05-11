@@ -1,0 +1,75 @@
+<%@ Page Title="分类管理" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Categories.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Categories" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">
+    分类管理
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card form-shell">
+        <div class="section-head">
+            <h3>分类维护</h3>
+            <p>先按名称筛选，再在同页新增或编辑分类。这个页面同时承担筛选、录入和列表维护三类操作。</p>
+        </div>
+
+        <div class="form-section">
+            <h4>筛选分类</h4>
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索分类名称"></asp:TextBox>
+                </div>
+                <div class="toolbar-actions">
+                    <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                    <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>新增分类</h4>
+            <div class="form-grid form-grid-2">
+                <div class="form-group">
+                    <label>分类名称</label>
+                    <asp:TextBox ID="txtNewCategory" runat="server" CssClass="form-control" placeholder="输入新的分类名称"></asp:TextBox>
+                </div>
+            </div>
+            <div class="panel-actions">
+                <asp:Button ID="btnAdd" runat="server" Text="添加分类" CssClass="btn" OnClick="btnAdd_Click" />
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>分类列表</h4>
+            <asp:GridView ID="gvCategories" runat="server" AutoGenerateColumns="False" CssClass="table"
+                DataKeyNames="CategoryId" AllowPaging="True" PageSize="10"
+                OnPageIndexChanging="gvCategories_PageIndexChanging"
+                OnRowEditing="gvCategories_RowEditing"
+                OnRowCancelingEdit="gvCategories_RowCancelingEdit"
+                OnRowUpdating="gvCategories_RowUpdating"
+                OnRowDeleting="gvCategories_RowDeleting">
+                <Columns>
+                    <asp:BoundField DataField="CategoryId" HeaderText="ID" ReadOnly="True" />
+                    <asp:BoundField DataField="CategoryName" HeaderText="分类名称" />
+                    <asp:BoundField DataField="CreatedDate" HeaderText="创建时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" ReadOnly="True" />
+                    <asp:TemplateField HeaderText="操作">
+                        <ItemTemplate>
+                            <div class="action-group">
+                                <asp:LinkButton ID="btnEdit" runat="server" CommandName="Edit" Text="编辑" CssClass="btn btn-sm btn-action-soft"></asp:LinkButton>
+                                <asp:LinkButton ID="btnDelete" runat="server" CommandName="Delete" Text="删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除该分类吗？');"></asp:LinkButton>
+                            </div>
+                        </ItemTemplate>
+                        <EditItemTemplate>
+                            <div class="action-group">
+                                <asp:LinkButton ID="btnUpdate" runat="server" CommandName="Update" Text="保存" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                                <asp:LinkButton ID="btnCancel" runat="server" CommandName="Cancel" Text="取消" CssClass="btn btn-sm btn-outline"></asp:LinkButton>
+                            </div>
+                        </EditItemTemplate>
+                    </asp:TemplateField>
+                </Columns>
+                <PagerStyle CssClass="pagination" />
+                <EmptyDataTemplate><div class="empty-row">暂无分类数据</div></EmptyDataTemplate>
+            </asp:GridView>
+        </div>
+
+        <asp:Label ID="lblMessage" runat="server" CssClass="message message-success"></asp:Label>
+    </div>
+</asp:Content>

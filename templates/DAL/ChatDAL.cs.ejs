@@ -1,0 +1,345 @@
+<$ if (config.modules.signalRChat) { $>
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+
+namespace <$= projectName $>.DAL
+{
+    /// <summary>
+    /// 在线客服会话与消息数据访问。
+    /// </summary>
+    public class ChatDAL
+    {
+        public int GetUserIdByUsername(string username)
+        {
+            string sql = "SELECT UserId FROM Users WHERE Username = @Username AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            object result = SqlHelper.ExecuteScalar(sql, new SqlParameter("@Username", username));
+<$ } else { $>
+            object result = SqlHelper.ExecuteScalar(sql, new MySqlParameter("@Username", username));
+<$ } $>
+            return result == null || result == DBNull.Value ? 0 : Convert.ToInt32(result);
+        }
+
+        public int GetPrimarySupportUserId()
+        {
+            string sql = "SELECT TOP 1 UserId FROM Users WHERE Role = 'Admin' AND IsDeleted = 0 ORDER BY UserId";
+<$ if (config.database === 'sqlserver') { $>
+            object result = SqlHelper.ExecuteScalar(sql);
+<$ } else { $>
+            sql = "SELECT UserId FROM Users WHERE Role = 'Admin' AND IsDeleted = 0 ORDER BY UserId LIMIT 1";
+            object result = SqlHelper.ExecuteScalar(sql);
+<$ } $>
+            return result == null || result == DBNull.Value ? 0 : Convert.ToInt32(result);
+        }
+
+        public int GetOrCreateSession(int userId, int merchantId, int? productId = null)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string querySql = @"SELECT TOP 1 SessionId
+                                FROM ChatSessions
+                                WHERE UserId = @UserId
+                                  AND MerchantId = @MerchantId
+                                  AND ((ProductId = @ProductId) OR (ProductId IS NULL AND @ProductId IS NULL))
+                                  AND IsDeleted = 0
+                                ORDER BY SessionId DESC";
+            object existing = SqlHelper.ExecuteScalar(querySql,
+                new SqlParameter("@UserId", userId),
+                new SqlParameter("@MerchantId", merchantId),
+                new SqlParameter("@ProductId", (object)productId ?? DBNull.Value));
+<$ } else { $>
+            string querySql = @"SELECT SessionId
+                                FROM ChatSessions
+                                WHERE UserId = @UserId
+                                  AND MerchantId = @MerchantId
+                                  AND ((ProductId = @ProductId) OR (ProductId IS NULL AND @ProductId IS NULL))
+                                  AND IsDeleted = 0
+                                ORDER BY SessionId DESC LIMIT 1";
+            object existing = SqlHelper.ExecuteScalar(querySql,
+                new MySqlParameter("@UserId", userId),
+                new MySqlParameter("@MerchantId", merchantId),
+                new MySqlParameter("@ProductId", (object)productId ?? DBNull.Value));
+<$ } $>
+            if (existing != null && existing != DBNull.Value)
+            {
+                return Convert.ToInt32(existing);
+            }
+
+<$ if (config.database === 'sqlserver') { $>
+            string insertSql = @"INSERT INTO ChatSessions (UserId, MerchantId, ProductId, Status)
+                                 VALUES (@UserId, @MerchantId, @ProductId, 'Active');
+                                 SELECT SCOPE_IDENTITY();";
+            object created = SqlHelper.ExecuteScalar(insertSql,
+                new SqlParameter("@UserId", userId),
+                new SqlParameter("@MerchantId", merchantId),
+                new SqlParameter("@ProductId", (object)productId ?? DBNull.Value));
+<$ } else { $>
+            string insertSql = @"INSERT INTO ChatSessions (UserId, MerchantId, ProductId, Status)
+                                 VALUES (@UserId, @MerchantId, @ProductId, 'Active');
+                                 SELECT LAST_INSERT_ID();";
+            object created = SqlHelper.ExecuteScalar(insertSql,
+                new MySqlParameter("@UserId", userId),
+                new MySqlParameter("@MerchantId", merchantId),
+                new MySqlParameter("@ProductId", (object)productId ?? DBNull.Value));
+<$ } $>
+            return created == null || created == DBNull.Value ? 0 : Convert.ToInt32(created);
+        }
+
+        public DataTable GetSessions(int? customerUserId = null, int? merchantUserId = null, int? includeSessionId = null)
+        {
+            string sql = @"SELECT s.SessionId,
+                                  s.UserId,
+                                  s.MerchantId,
+                                  s.ProductId,
+                                  s.Status,
+                                  s.CreatedDate,
+                                  s.ModifiedDate,
+                                  cu.Username AS CustomerName,
+                                  cu.Avatar AS CustomerAvatar,
+                                  " +
+<$ if (config.userSystem === 'three-types') { $>
+<$ if (config.database === 'sqlserver') { $>
+                                  @"ISNULL(ma.StoreName, mu.Username) AS MerchantName,
+" +
+<$ } else { $>
+                                  @"IFNULL(ma.StoreName, mu.Username) AS MerchantName,
+" +
+<$ } $>
+<$ } else { $>
+                                  @"mu.Username AS MerchantName,
+" +
+<$ } $>
+                                  @"mu.Avatar AS MerchantAvatar,
+<$ if (config.database === 'sqlserver') { $>
+                                  ISNULL((SELECT TOP 1 m.Content
+                                          FROM ChatMessages m
+                                          WHERE m.ChatSessionId = s.SessionId AND m.IsDeleted = 0
+                                          ORDER BY m.CreatedDate DESC, m.MessageId DESC), '') AS LastMessage,
+                                  ISNULL((SELECT TOP 1 pi.ImageUrl
+                                          FROM ProductImages pi
+                                          WHERE pi.ProductId = s.ProductId AND pi.IsDeleted = 0
+                                          ORDER BY pi.SortOrder, pi.ImageId), '') AS ProductImageUrl,
+<$ } else { $>
+                                  IFNULL((SELECT m.Content
+                                          FROM ChatMessages m
+                                          WHERE m.ChatSessionId = s.SessionId AND m.IsDeleted = 0
+                                          ORDER BY m.CreatedDate DESC, m.MessageId DESC LIMIT 1), '') AS LastMessage,
+                                  IFNULL((SELECT pi.ImageUrl
+                                          FROM ProductImages pi
+                                          WHERE pi.ProductId = s.ProductId AND pi.IsDeleted = 0
+                                          ORDER BY pi.SortOrder, pi.ImageId LIMIT 1), '') AS ProductImageUrl,
+<$ } $>
+                                  p.ProductName,
+                                  (SELECT COUNT(1) FROM ChatMessages m WHERE m.ChatSessionId = s.SessionId AND m.IsRead = 0 AND m.IsDeleted = 0) AS UnreadCount
+                           FROM ChatSessions s
+                           LEFT JOIN Users cu ON s.UserId = cu.UserId
+                           LEFT JOIN Users mu ON s.MerchantId = mu.UserId
+                           LEFT JOIN Products p ON s.ProductId = p.ProductId AND p.IsDeleted = 0
+<$ if (config.userSystem === 'three-types') { $>
+                           LEFT JOIN MerchantApplications ma ON ma.UserId = mu.UserId AND ma.IsDeleted = 0
+<$ } $>
+                           WHERE s.IsDeleted = 0";
+
+            if (customerUserId.HasValue)
+            {
+                sql += " AND s.UserId = @UserId";
+            }
+
+            if (merchantUserId.HasValue)
+            {
+                sql += " AND s.MerchantId = @MerchantId";
+            }
+
+            sql += @" AND (
+                            EXISTS (
+                                SELECT 1
+                                FROM ChatMessages history
+                                WHERE history.ChatSessionId = s.SessionId
+                                  AND history.IsDeleted = 0
+                            )";
+
+            if (includeSessionId.HasValue)
+            {
+                sql += " OR s.SessionId = @IncludeSessionId";
+            }
+
+            sql += ")";
+            sql += " ORDER BY s.ModifiedDate DESC, s.CreatedDate DESC";
+<$ if (config.database === 'sqlserver') { $>
+            List<SqlParameter> parameters = new List<SqlParameter>();
+            if (customerUserId.HasValue)
+            {
+                parameters.Add(new SqlParameter("@UserId", customerUserId.Value));
+            }
+            if (merchantUserId.HasValue)
+            {
+                parameters.Add(new SqlParameter("@MerchantId", merchantUserId.Value));
+            }
+            if (includeSessionId.HasValue)
+            {
+                parameters.Add(new SqlParameter("@IncludeSessionId", includeSessionId.Value));
+            }
+            return SqlHelper.ExecuteQuery(sql, parameters.ToArray());
+<$ } else { $>
+            List<MySqlParameter> parameters = new List<MySqlParameter>();
+            if (customerUserId.HasValue)
+            {
+                parameters.Add(new MySqlParameter("@UserId", customerUserId.Value));
+            }
+            if (merchantUserId.HasValue)
+            {
+                parameters.Add(new MySqlParameter("@MerchantId", merchantUserId.Value));
+            }
+            if (includeSessionId.HasValue)
+            {
+                parameters.Add(new MySqlParameter("@IncludeSessionId", includeSessionId.Value));
+            }
+            return SqlHelper.ExecuteQuery(sql, parameters.ToArray());
+<$ } $>
+        }
+
+        public DataRow GetSession(int sessionId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = @"SELECT TOP 1 s.SessionId,
+                                  s.UserId,
+                                  s.MerchantId,
+                                  s.ProductId,
+                                  s.Status,
+                                  s.CreatedDate,
+                                  s.ModifiedDate,
+                                  cu.Username AS CustomerName,
+                                  cu.Avatar AS CustomerAvatar,
+                                  " +
+<$ if (config.userSystem === 'three-types') { $>
+                                  @"ISNULL(ma.StoreName, mu.Username) AS MerchantName,
+" +
+<$ } else { $>
+                                  @"mu.Username AS MerchantName,
+" +
+<$ } $>
+                                  @"mu.Avatar AS MerchantAvatar,
+                                  ISNULL((SELECT TOP 1 pi.ImageUrl
+                                          FROM ProductImages pi
+                                          WHERE pi.ProductId = s.ProductId AND pi.IsDeleted = 0
+                                          ORDER BY pi.SortOrder, pi.ImageId), '') AS ProductImageUrl,
+                                  p.ProductName
+FROM ChatSessions s
+                           LEFT JOIN Users cu ON s.UserId = cu.UserId
+                           LEFT JOIN Users mu ON s.MerchantId = mu.UserId
+                           LEFT JOIN Products p ON s.ProductId = p.ProductId AND p.IsDeleted = 0
+<$ if (config.userSystem === 'three-types') { $>
+                           LEFT JOIN MerchantApplications ma ON ma.UserId = mu.UserId AND ma.IsDeleted = 0
+<$ } $>
+                           WHERE s.SessionId = @SessionId AND s.IsDeleted = 0";
+            DataTable dt = SqlHelper.ExecuteQuery(sql, new SqlParameter("@SessionId", sessionId));
+<$ } else { $>
+            string sql = @"SELECT s.SessionId,
+                                  s.UserId,
+                                  s.MerchantId,
+                                  s.ProductId,
+                                  s.Status,
+                                  s.CreatedDate,
+                                  s.ModifiedDate,
+                                  cu.Username AS CustomerName,
+                                  cu.Avatar AS CustomerAvatar,
+                                  " +
+<$ if (config.userSystem === 'three-types') { $>
+                                  @"IFNULL(ma.StoreName, mu.Username) AS MerchantName,
+" +
+<$ } else { $>
+                                  @"mu.Username AS MerchantName,
+" +
+<$ } $>
+                                  @"mu.Avatar AS MerchantAvatar,
+                                  IFNULL((SELECT pi.ImageUrl
+                                          FROM ProductImages pi
+                                          WHERE pi.ProductId = s.ProductId AND pi.IsDeleted = 0
+                                          ORDER BY pi.SortOrder, pi.ImageId LIMIT 1), '') AS ProductImageUrl,
+                                  p.ProductName
+FROM ChatSessions s
+                           LEFT JOIN Users cu ON s.UserId = cu.UserId
+                           LEFT JOIN Users mu ON s.MerchantId = mu.UserId
+                           LEFT JOIN Products p ON s.ProductId = p.ProductId AND p.IsDeleted = 0
+<$ if (config.userSystem === 'three-types') { $>
+                           LEFT JOIN MerchantApplications ma ON ma.UserId = mu.UserId AND ma.IsDeleted = 0
+<$ } $>
+                           WHERE s.SessionId = @SessionId AND s.IsDeleted = 0
+                           LIMIT 1";
+            DataTable dt = SqlHelper.ExecuteQuery(sql, new MySqlParameter("@SessionId", sessionId));
+<$ } $>
+            return dt.Rows.Count == 0 ? null : dt.Rows[0];
+        }
+
+        public void SaveMessage(int sessionId, int senderId, string content)
+        {
+            string insertSql = "INSERT INTO ChatMessages (ChatSessionId, SenderId, Content) VALUES (@ChatSessionId, @SenderId, @Content)";
+<$ if (config.database === 'sqlserver') { $>
+            string touchSql = "UPDATE ChatSessions SET ModifiedDate = GETDATE() WHERE SessionId = @SessionId";
+            SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+                SqlHelper.ExecuteNonQuery(conn, transaction, insertSql,
+                    new SqlParameter("@ChatSessionId", sessionId),
+                    new SqlParameter("@SenderId", senderId),
+                    new SqlParameter("@Content", content));
+                SqlHelper.ExecuteNonQuery(conn, transaction, touchSql,
+                    new SqlParameter("@SessionId", sessionId));
+                return true;
+            });
+<$ } else { $>
+            string touchSql = "UPDATE ChatSessions SET ModifiedDate = NOW() WHERE SessionId = @SessionId";
+            SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+                SqlHelper.ExecuteNonQuery(conn, transaction, insertSql,
+                    new MySqlParameter("@ChatSessionId", sessionId),
+                    new MySqlParameter("@SenderId", senderId),
+                    new MySqlParameter("@Content", content));
+                SqlHelper.ExecuteNonQuery(conn, transaction, touchSql,
+                    new MySqlParameter("@SessionId", sessionId));
+                return true;
+            });
+<$ } $>
+        }
+
+        public DataTable GetMessages(int sessionId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = @"SELECT m.SenderId,
+                                  m.Content,
+                                  m.CreatedDate,
+                                  ISNULL(u.Username, '系统') AS SenderName
+                           FROM ChatMessages m
+                           LEFT JOIN Users u ON m.SenderId = u.UserId
+                           WHERE m.ChatSessionId = @SessionId AND m.IsDeleted = 0
+                           ORDER BY m.CreatedDate ASC";
+            return SqlHelper.ExecuteQuery(sql, new SqlParameter("@SessionId", sessionId));
+<$ } else { $>
+            string sql = @"SELECT m.SenderId,
+                                  m.Content,
+                                  m.CreatedDate,
+                                  IFNULL(u.Username, '系统') AS SenderName
+                           FROM ChatMessages m
+                           LEFT JOIN Users u ON m.SenderId = u.UserId
+                           WHERE m.ChatSessionId = @SessionId AND m.IsDeleted = 0
+                           ORDER BY m.CreatedDate ASC";
+            return SqlHelper.ExecuteQuery(sql, new MySqlParameter("@SessionId", sessionId));
+<$ } $>
+        }
+
+        public void MarkRead(int sessionId)
+        {
+            string sql = "UPDATE ChatMessages SET IsRead = 1 WHERE ChatSessionId = @SessionId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@SessionId", sessionId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@SessionId", sessionId));
+<$ } $>
+        }
+    }
+}
+<$ } $>

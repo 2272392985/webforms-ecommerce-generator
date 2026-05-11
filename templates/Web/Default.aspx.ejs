@@ -1,0 +1,355 @@
+<%@ Page Title="首页" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Default.aspx.cs" Inherits="<$= projectName $>.Web.Default" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .hero {
+            text-align: center;
+            padding: 60px 20px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: var(--white);
+            border-radius: var(--radius);
+            margin-bottom: 40px;
+            box-shadow: var(--shadow);
+        }
+        .hero h1 { font-size: 2.5rem; margin-bottom: 20px; }
+        .hero p { font-size: 1.2rem; opacity: 0.9; margin-bottom: 30px; }
+        .hero .btn { background-color: var(--white); color: var(--primary-color); }
+        .hero .btn:hover { background-color: #f8f9fa; }
+
+        .hero-carousel {
+            position: relative;
+            overflow: hidden;
+            border-radius: var(--radius);
+            margin-bottom: 40px;
+            box-shadow: var(--shadow);
+            background: #0f172a;
+        }
+
+        .hero-carousel-track {
+            position: relative;
+            min-height: 420px;
+        }
+
+        .hero-slide {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 48px 32px;
+            color: var(--white);
+            background-size: cover;
+            background-position: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.45s ease, visibility 0.45s ease;
+        }
+
+        .hero-slide::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0.32));
+        }
+
+        .hero-slide.is-active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .hero-slide-inner {
+            position: relative;
+            z-index: 1;
+            max-width: 760px;
+        }
+
+        .hero-slide h1 {
+            font-size: clamp(2.2rem, 4vw, 3.6rem);
+            margin-bottom: 16px;
+            color: #fff;
+            text-shadow: 0 10px 30px rgba(15, 23, 42, 0.45);
+        }
+
+        .hero-slide p {
+            font-size: 1.1rem;
+            margin-bottom: 26px;
+            color: rgba(255, 255, 255, 0.92);
+            text-shadow: 0 6px 18px rgba(15, 23, 42, 0.38);
+        }
+
+        .hero-slide .btn {
+            min-width: 140px;
+            background: #fff;
+            color: var(--primary-color);
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+        }
+
+        .hero-control {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.94);
+            color: #0f172a;
+            font-size: 1.45rem;
+            line-height: 1;
+            cursor: pointer;
+            z-index: 2;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .hero-control:hover {
+            transform: translateY(-50%) scale(1.05);
+            background: #fff;
+        }
+
+        .hero-control.prev { left: 18px; }
+        .hero-control.next { right: 18px; }
+
+        .hero-dots {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 2;
+        }
+
+        .hero-dot {
+            width: 10px;
+            height: 10px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            cursor: pointer;
+            padding: 0;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .hero-dot.active {
+            background: #fff;
+            transform: scale(1.2);
+        }
+
+        .section-title {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2rem;
+            color: var(--text-dark);
+        }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .product-card {
+            background: var(--white);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: transform 0.2s;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .product-card img {
+            max-width: 100%;
+            height: 200px;
+            object-fit: cover;
+            margin-bottom: 15px;
+            border-radius: 4px;
+        }
+
+        .product-card h3 {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: var(--text-dark);
+        }
+
+        .product-card .price {
+            font-size: 1.25rem;
+            color: var(--secondary-color);
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .hero-carousel-track { min-height: 360px; }
+            .hero-slide { padding: 36px 18px 72px; }
+            .hero-slide h1 { font-size: 2rem; }
+            .hero-slide p { font-size: 1rem; }
+            .hero-control { width: 40px; height: 40px; }
+        }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="container">
+
+<$ if (config.modules.homeCarousel) { $>
+        <div class="hero-carousel" id="heroCarousel">
+            <asp:Repeater ID="rptSlides" runat="server">
+                <HeaderTemplate><div class="hero-carousel-track"></HeaderTemplate>
+                <ItemTemplate>
+                    <section class='<%# Container.ItemIndex == 0 ? "hero-slide is-active" : "hero-slide" %>' style='<%# "background-image: url(" + Eval("ImageUrl") + ");" %>' data-slide-index='<%# Container.ItemIndex %>'>
+                        <div class="hero-slide-inner">
+                            <h1><$= projectName $></h1>
+                            <p>发现属于您的优质商品，畅享便捷购物体验</p>
+                            <a href='<%# string.IsNullOrEmpty(Convert.ToString(Eval("LinkUrl"))) ? "ProductList.aspx" : Convert.ToString(Eval("LinkUrl")) %>' class="btn">立即选购</a>
+                        </div>
+                    </section>
+                </ItemTemplate>
+                <FooterTemplate></div></FooterTemplate>
+            </asp:Repeater>
+            <button type="button" class="hero-control prev" aria-label="上一张">&lt;</button>
+            <button type="button" class="hero-control next" aria-label="下一张">&gt;</button>
+            <div class="hero-dots" aria-label="轮播切换"></div>
+        </div>
+        <asp:Panel ID="pnlHeroStatic" runat="server" CssClass="hero">
+            <h1>欢迎来到 <$= projectName $></h1>
+            <p>发现属于您的优质商品，畅享便捷购物体验</p>
+            <a href="ProductList.aspx" class="btn">立即选购</a>
+        </asp:Panel>
+<$ } else { $>
+        <section class="hero" style="background: var(--primary-color);">
+            <h1><$= projectName $> 商城</h1>
+            <p>最好的商品，最优质的服务</p>
+        </section>
+<$ } $>
+
+<$ if (config.modules.floorModules) { $>
+        <section class="floor-module">
+            <h2 class="section-title">热销新品</h2>
+            <div class="product-grid">
+                <asp:Repeater ID="rptProducts" runat="server">
+                    <ItemTemplate>
+                        <div class="product-card">
+                            <img data-src='<%# GetProductImageUrl(Eval("ProductId"), 250, 200) %>' alt='<%# Eval("ProductName") %>' />
+                            <h3><%# Eval("ProductName") %></h3>
+                            <div class="price">¥<%# Eval("Price", "{0:F2}") %></div>
+                            <a href='ProductDetail.aspx?id=<%# Eval("ProductId") %>' class="btn">查看详情</a>
+                        </div>
+                    </ItemTemplate>
+                </asp:Repeater>
+            </div>
+            <asp:Panel ID="pnlNoProducts" runat="server" Visible="false" style="text-align:center; padding: 50px 0; color: #666;">
+                <p>暂无商品数据，请在后台添加商品。</p>
+            </asp:Panel>
+        </section>
+<$ } $>
+    </div>
+
+<$ if (config.modules.homeCarousel) { $>
+    <script>
+        (function () {
+            function initHeroCarousel() {
+                var carousel = document.getElementById('heroCarousel');
+                if (!carousel) {
+                    return;
+                }
+
+                var slides = Array.prototype.slice.call(carousel.querySelectorAll('.hero-slide'));
+                var dotsWrap = carousel.querySelector('.hero-dots');
+                var prevBtn = carousel.querySelector('.hero-control.prev');
+                var nextBtn = carousel.querySelector('.hero-control.next');
+                if (!slides.length) {
+                    if (prevBtn) prevBtn.style.display = 'none';
+                    if (nextBtn) nextBtn.style.display = 'none';
+                    if (dotsWrap) dotsWrap.style.display = 'none';
+                    return;
+                }
+
+                var current = 0;
+                var timer = null;
+                var dots = [];
+
+                function render(index) {
+                    current = (index + slides.length) % slides.length;
+                    slides.forEach(function (slide, slideIndex) {
+                        slide.classList.toggle('is-active', slideIndex === current);
+                    });
+                    dots.forEach(function (dot, dotIndex) {
+                        dot.classList.toggle('active', dotIndex === current);
+                    });
+                }
+
+                function restartAutoPlay() {
+                    if (timer) {
+                        window.clearInterval(timer);
+                    }
+                    if (slides.length > 1) {
+                        timer = window.setInterval(function () {
+                            render(current + 1);
+                        }, 4500);
+                    }
+                }
+
+                if (dotsWrap) {
+                    dotsWrap.innerHTML = '';
+                    slides.forEach(function (_, index) {
+                        var dot = document.createElement('button');
+                        dot.type = 'button';
+                        dot.className = index === 0 ? 'hero-dot active' : 'hero-dot';
+                        dot.setAttribute('aria-label', '切换到第 ' + (index + 1) + ' 张');
+                        dot.addEventListener('click', function () {
+                            render(index);
+                            restartAutoPlay();
+                        });
+                        dotsWrap.appendChild(dot);
+                        dots.push(dot);
+                    });
+                }
+
+                if (slides.length <= 1) {
+                    if (prevBtn) prevBtn.style.display = 'none';
+                    if (nextBtn) nextBtn.style.display = 'none';
+                    if (dotsWrap) dotsWrap.style.display = 'none';
+                    render(0);
+                    return;
+                }
+
+                if (prevBtn) {
+                    prevBtn.addEventListener('click', function () {
+                        render(current - 1);
+                        restartAutoPlay();
+                    });
+                }
+
+                if (nextBtn) {
+                    nextBtn.addEventListener('click', function () {
+                        render(current + 1);
+                        restartAutoPlay();
+                    });
+                }
+
+                carousel.addEventListener('mouseenter', function () {
+                    if (timer) {
+                        window.clearInterval(timer);
+                    }
+                });
+
+                carousel.addEventListener('mouseleave', function () {
+                    restartAutoPlay();
+                });
+
+                render(0);
+                restartAutoPlay();
+            }
+
+            document.addEventListener('DOMContentLoaded', initHeroCarousel);
+        })();
+    </script>
+<$ } $>
+</asp:Content>

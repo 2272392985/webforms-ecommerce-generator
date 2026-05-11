@@ -1,0 +1,61 @@
+<$ if (config.modules.productReviews) { $>
+<%@ Page Title="评价管理" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Reviews.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Reviews" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">评价管理</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card">
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索评价内容、回复内容或用户名"></asp:TextBox>
+            </div>
+            <div class="toolbar-actions">
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+            </div>
+        </div>
+
+        <asp:GridView ID="gvReviews" runat="server" AutoGenerateColumns="False" CssClass="table"
+            DataKeyNames="ReviewId" AllowPaging="True" PageSize="10"
+            OnRowCommand="gvReviews_RowCommand" OnRowDeleting="gvReviews_RowDeleting" OnPageIndexChanging="gvReviews_PageIndexChanging">
+            <Columns>
+                <asp:BoundField DataField="ProductName" HeaderText="商品" />
+                <asp:BoundField DataField="Username" HeaderText="用户" />
+                <asp:BoundField DataField="Rating" HeaderText="评分" />
+                <asp:BoundField DataField="Comment" HeaderText="评价" />
+                <asp:BoundField DataField="Reply" HeaderText="回复" />
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnEditReply" runat="server" CommandName="EditReply" CommandArgument='<%# Eval("ReviewId") %>'
+                                Text="编辑" CssClass="btn btn-sm btn-action-soft"></asp:LinkButton>
+                            <asp:LinkButton ID="btnDeleteReview" runat="server" CommandName="Delete" Text="删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除这条评价吗？');"></asp:LinkButton>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+            <EmptyDataTemplate><div class="empty-row">暂无评价记录</div></EmptyDataTemplate>
+        </asp:GridView>
+
+        <asp:Panel ID="pnlReply" runat="server" Visible="false" class="card card-sub">
+            <h3 style="margin-bottom:16px;">编辑回复</h3>
+            <asp:HiddenField ID="hfReviewId" runat="server" />
+            <div class="form-group">
+                <label>回复内容</label>
+                <asp:TextBox ID="txtReply" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="4"></asp:TextBox>
+            </div>
+            <div class="panel-actions">
+                <asp:Button ID="btnCancelReply" runat="server" Text="取消" CssClass="btn btn-outline" OnClick="btnCancelReply_Click" CausesValidation="false" />
+                <asp:Button ID="btnSaveReply" runat="server" Text="保存" CssClass="btn" OnClick="btnSaveReply_Click" />
+            </div>
+        </asp:Panel>
+        <asp:Label ID="lblMessage" runat="server" CssClass="message"></asp:Label>
+    </div>
+
+    <style>
+        .card-sub { margin-top: 20px; max-width: 640px; padding: 22px; border: 1px solid var(--border-color); box-shadow: none; }
+        .panel-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    </style>
+</asp:Content>
+<$ } $>

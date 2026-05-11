@@ -1,0 +1,58 @@
+<%@ Page Title="商品管理" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Products.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Products" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">
+    商品管理
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .product-toolbar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+        .product-search { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1 1 320px; }
+        .product-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .product-table { background: var(--white); box-shadow: var(--shadow); border-radius: var(--radius); overflow: hidden; }
+        .product-table tr:hover { background-color: #F9FAFB; }
+        .product-table .action-group a,
+        .product-table .action-group input,
+        .product-table .action-group .btn-sm { margin: 0; }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content3" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="product-toolbar">
+        <div class="product-search">
+            <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索商品名称、ID 或关键字"></asp:TextBox>
+            <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+            <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+        </div>
+        <div class="product-actions">
+            <asp:Button ID="btnAdd" runat="server" Text="添加商品" CssClass="btn" PostBackUrl="~/Admin/ProductEdit.aspx" CausesValidation="false" />
+            <$ if (config.modules.dataExport) { $>
+            <asp:Button ID="btnExport" runat="server" Text="导出Excel" CssClass="btn btn-outline" OnClick="btnExport_Click" />
+            <$ } $>
+        </div>
+    </div>
+
+    <asp:GridView ID="gvProducts" runat="server" AutoGenerateColumns="false" CssClass="table product-table"
+        AllowPaging="true" PageSize="10" OnPageIndexChanging="gvProducts_PageIndexChanging"
+        DataKeyNames="ProductId" OnRowDeleting="gvProducts_RowDeleting">
+        <Columns>
+            <asp:BoundField DataField="ProductId" HeaderText="ID" />
+            <asp:BoundField DataField="ProductName" HeaderText="商品名称" />
+            <asp:BoundField DataField="Price" HeaderText="价格" DataFormatString="¥{0:F2}" />
+            <asp:BoundField DataField="Stock" HeaderText="库存" />
+            <asp:BoundField DataField="CreatedDate" HeaderText="创建时间" DataFormatString="{0:yyyy-MM-dd}" />
+            <asp:TemplateField HeaderText="操作">
+                <ItemTemplate>
+                    <div class="action-group">
+                        <a href='ProductEdit.aspx?id=<%# Eval("ProductId") %>' class="btn btn-sm btn-action-soft">编辑</a>
+                        <asp:LinkButton ID="lnkDelete" runat="server" CommandName="Delete" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除该商品吗？');">删除</asp:LinkButton>
+                    </div>
+                </ItemTemplate>
+            </asp:TemplateField>
+        </Columns>
+        <PagerStyle CssClass="pagination" />
+        <EmptyDataTemplate><div class="empty-row">暂无商品数据，请先添加商品或调整搜索条件。</div></EmptyDataTemplate>
+    </asp:GridView>
+
+    <asp:Label ID="lblMessage" runat="server" CssClass="message"></asp:Label>
+</asp:Content>

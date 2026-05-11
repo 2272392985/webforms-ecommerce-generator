@@ -1,0 +1,310 @@
+<$ if (config.modules.signalRChat) { $>
+using System;
+using System.Data;
+using System.Web.UI;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Chat : Page
+    {
+        private readonly ChatBLL chatBLL = new ChatBLL();
+        private readonly ProductBLL productBLL = new ProductBLL();
+
+        protected int ActiveSessionId { get; private set; }
+        protected string DisplayNameField { get; private set; }
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (Session["UserId"] == null)
+            {
+                Response.Redirect("Login.aspx?ReturnUrl=" + Server.UrlEncode(Request.RawUrl));
+                return;
+            }
+
+            if (!IsPostBack)
+            {
+                InitializeChatPage();
+            }
+        }
+
+        private void InitializeChatPage()
+        {
+            int currentUserId = Convert.ToInt32(Session["UserId"]);
+            string role = Convert.ToString(Session["Role"] ?? string.Empty);
+            int sessionIdFromQuery;
+            int requestedSessionId = int.TryParse(Request.QueryString["sessionId"], out sessionIdFromQuery) ? sessionIdFromQuery : 0;
+
+            if (requestedSessionId <= 0 && role != "Merchant" && role != "Admin" && HasChatContext())
+            {
+                int merchantId = ResolveMerchantId();
+                if (merchantId > 0)
+                {
+                    requestedSessionId = chatBLL.GetOrCreateSession(currentUserId, merchantId, ResolveProductId());
+                }
+            }
+
+            DataTable sessions = GetSessionTable(currentUserId, role, requestedSessionId);
+
+            if (requestedSessionId > 0 && HasSession(sessions, requestedSessionId))
+            {
+                ActiveSessionId = requestedSessionId;
+            }
+            else if (sessions.Rows.Count > 0)
+            {
+                ActiveSessionId = Convert.ToInt32(sessions.Rows[0]["SessionId"]);
+            }
+
+            DisplayNameField = role == "Merchant" || role == "Admin" ? "CustomerName" : "MerchantName";
+            rptSessions.DataSource = sessions;
+            rptSessions.DataBind();
+            pnlSessionEmpty.Visible = sessions.Rows.Count == 0;
+
+            if (ActiveSessionId > 0)
+            {
+                BindActiveSession(role);
+            }
+            else
+            {
+                pnlChatMain.Visible = false;
+                pnlChatEmpty.Visible = true;
+            }
+        }
+
+        private DataTable GetSessionTable(int currentUserId, string role, int includeSessionId)
+        {
+            int? include = includeSessionId > 0 ? (int?)includeSessionId : null;
+            if (role == "Merchant")
+            {
+                return chatBLL.GetSessions(null, currentUserId, include);
+            }
+
+            if (role == "Admin")
+            {
+                return chatBLL.GetSessions(null, null, include);
+            }
+
+            return chatBLL.GetSessions(currentUserId, null, include);
+        }
+
+        private bool HasSession(DataTable sessions, int sessionId)
+        {
+            foreach (DataRow row in sessions.Rows)
+            {
+                if (Convert.ToInt32(row["SessionId"]) == sessionId)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool HasChatContext()
+        {
+            int merchantId;
+            if (int.TryParse(Request.QueryString["merchantId"], out merchantId) && merchantId > 0)
+            {
+                return true;
+            }
+
+            int productId;
+            return int.TryParse(Request.QueryString["productId"], out productId) && productId > 0;
+        }
+
+        private int? ResolveProductId()
+        {
+            int productId;
+            return int.TryParse(Request.QueryString["productId"], out productId) && productId > 0
+                ? (int?)productId
+                : null;
+        }
+
+        private int ResolveMerchantId()
+        {
+            int merchantId;
+            if (int.TryParse(Request.QueryString["merchantId"], out merchantId) && merchantId > 0)
+            {
+                return merchantId;
+            }
+
+            int productId;
+            if (int.TryParse(Request.QueryString["productId"], out productId))
+            {
+                Product product = productBLL.GetProductById(productId);
+                if (product != null && product.MerchantId > 0)
+                {
+                    return product.MerchantId;
+                }
+            }
+
+            return 0;
+        }
+
+        private void BindActiveSession(string role)
+        {
+            DataRow session = chatBLL.GetSession(ActiveSessionId);
+            if (session == null)
+            {
+                pnlChatMain.Visible = false;
+                pnlChatEmpty.Visible = true;
+                return;
+            }
+
+            hfSessionId.Value = ActiveSessionId.ToString();
+            string targetName = role == "Merchant" || role == "Admin"
+                ? Convert.ToString(session["CustomerName"])
+                : Convert.ToString(session["MerchantName"]);
+            litChatWith.Text = Server.HtmlEncode(string.IsNullOrWhiteSpace(targetName) ? "在线客服" : targetName);
+            litChatContext.Text = BuildContextText(session);
+
+            rptMessages.DataSource = chatBLL.GetMessages(ActiveSessionId);
+            rptMessages.DataBind();
+            chatBLL.MarkRead(ActiveSessionId);
+
+            pnlChatMain.Visible = true;
+            pnlChatEmpty.Visible = false;
+        }
+
+        protected string GetSessionAvatarUrl(object dataItem)
+        {
+            DataRowView row = dataItem as DataRowView;
+            if (row == null)
+            {
+                return GetDefaultAvatarUrl();
+            }
+
+            string avatarField = DisplayNameField == "CustomerName" ? "CustomerAvatar" : "MerchantAvatar";
+            string avatar = Convert.ToString(row[avatarField]);
+            return string.IsNullOrWhiteSpace(avatar) ? GetDefaultAvatarUrl() : ResolveAssetUrl(avatar);
+        }
+
+        protected string GetSessionDisplayName(object dataItem)
+        {
+            DataRowView row = dataItem as DataRowView;
+            if (row == null)
+            {
+                return "在线客服";
+            }
+
+            string name = Convert.ToString(row[DisplayNameField]);
+            return Server.HtmlEncode(string.IsNullOrWhiteSpace(name) ? "在线客服" : name);
+        }
+
+        protected string GetSessionPreview(object dataItem)
+        {
+            DataRowView row = dataItem as DataRowView;
+            string message = row == null ? string.Empty : Convert.ToString(row["LastMessage"]);
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return "点击开始咨询，聊天记录会保存在这里。";
+            }
+
+            message = message.Replace("\r", " ").Replace("\n", " ").Trim();
+            if (message.Length > 28)
+            {
+                message = message.Substring(0, 28) + "...";
+            }
+            return Server.HtmlEncode(message);
+        }
+
+        protected string GetSessionProductText(object dataItem)
+        {
+            DataRowView row = dataItem as DataRowView;
+            string productName = row == null ? string.Empty : Convert.ToString(row["ProductName"]);
+            return Server.HtmlEncode(string.IsNullOrWhiteSpace(productName) ? "通用售前咨询" : productName);
+        }
+
+        protected string GetSessionProductImageUrl(object dataItem)
+        {
+            DataRowView row = dataItem as DataRowView;
+            string imageUrl = row == null ? string.Empty : Convert.ToString(row["ProductImageUrl"]);
+            if (!string.IsNullOrWhiteSpace(imageUrl))
+            {
+                return ResolveAssetUrl(imageUrl);
+            }
+
+            return GetDefaultProductImageUrl();
+        }
+
+        protected bool HasUnread(object dataItem)
+        {
+            DataRowView row = dataItem as DataRowView;
+            return row != null && Convert.ToInt32(row["UnreadCount"]) > 0;
+        }
+
+        protected string GetUnreadText(object dataItem)
+        {
+            DataRowView row = dataItem as DataRowView;
+            int unreadCount = row == null ? 0 : Convert.ToInt32(row["UnreadCount"]);
+            if (unreadCount <= 0)
+            {
+                return string.Empty;
+            }
+
+            return unreadCount > 99 ? "99+" : unreadCount.ToString();
+        }
+
+        private string ResolveAssetUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return string.Empty;
+            }
+
+            if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            {
+                return url;
+            }
+
+            return ResolveUrl(url);
+        }
+
+        private string GetDefaultAvatarUrl()
+        {
+            return "data:image/svg+xml;utf8," + Uri.EscapeDataString(
+                "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+                "<rect width='64' height='64' rx='18' fill='#eef2ff'/>" +
+                "<circle cx='32' cy='24' r='12' fill='#94a3b8'/>" +
+                "<path d='M14 54c4-10 12-16 18-16s14 6 18 16' fill='#94a3b8'/>" +
+                "</svg>");
+        }
+
+        private string GetDefaultProductImageUrl()
+        {
+            return "data:image/svg+xml;utf8," + Uri.EscapeDataString(
+                "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 88'>" +
+                "<rect width='88' height='88' rx='18' fill='#f8fafc'/>" +
+                "<rect x='22' y='28' width='44' height='34' rx='8' fill='#cbd5e1'/>" +
+                "<path d='M30 28c1-8 6-12 14-12s13 4 14 12' fill='none' stroke='#94a3b8' stroke-width='5' stroke-linecap='round'/>" +
+                "</svg>");
+        }
+
+        private string BuildContextText(DataRow session)
+        {
+            if (session != null)
+            {
+                string productName = Convert.ToString(session["ProductName"]);
+                if (!string.IsNullOrWhiteSpace(productName))
+                {
+                    return "当前咨询商品：" + Server.HtmlEncode(productName) + "，历史消息会自动保存。";
+                }
+            }
+
+            int? productId = ResolveProductId();
+            if (productId.HasValue)
+            {
+                Product product = productBLL.GetProductById(productId.Value);
+                if (product != null)
+                {
+                    return "当前咨询商品：" + Server.HtmlEncode(product.ProductName) + "，历史消息会自动保存。";
+                }
+            }
+
+            return "历史会话消息会自动保存。";
+        }
+    }
+}
+<$ } $>

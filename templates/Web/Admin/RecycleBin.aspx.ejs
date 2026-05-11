@@ -1,0 +1,44 @@
+<$ if (config.modules.recycleBin) { $>
+<%@ Page Title="回收站" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="RecycleBin.aspx.cs" Inherits="<$= projectName $>.Web.Admin.RecycleBin" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">回收站</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card">
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索来源表、记录摘要或记录ID"></asp:TextBox>
+            </div>
+            <div class="toolbar-actions">
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+            </div>
+        </div>
+
+        <p style="color:var(--text-light); margin-bottom:16px;">以下是最近 30 天内被软删除的记录。您可以恢复或永久删除它们。</p>
+        <asp:GridView ID="gvRecycle" runat="server" AutoGenerateColumns="False" CssClass="table"
+            AllowPaging="True" PageSize="15" OnPageIndexChanging="gvRecycle_PageIndexChanging"
+            OnRowCommand="gvRecycle_RowCommand" DataKeyNames="RecycleId,TableName,RecordId"
+            EmptyDataText="回收站为空">
+            <Columns>
+                <asp:BoundField DataField="RecycleId" HeaderText="ID" />
+                <asp:BoundField DataField="TableName" HeaderText="来源表" />
+                <asp:BoundField DataField="RecordId" HeaderText="记录ID" />
+                <asp:BoundField DataField="RecordSummary" HeaderText="记录摘要" />
+                <asp:BoundField DataField="DeletedDate" HeaderText="删除时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnRestore" runat="server" CommandName="Restore" CommandArgument='<%# Eval("RecycleId") + "|" + Eval("TableName") + "|" + Eval("RecordId") %>' Text="恢复" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                            <asp:LinkButton ID="btnPurge" runat="server" CommandName="Purge" CommandArgument='<%# Eval("RecycleId") + "|" + Eval("TableName") + "|" + Eval("RecordId") %>' Text="永久删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要永久删除吗？');"></asp:LinkButton>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+            <EmptyDataTemplate><div class="empty-row">回收站为空</div></EmptyDataTemplate>
+        </asp:GridView>
+        <asp:Label ID="lblMsg" runat="server" CssClass="message"></asp:Label>
+    </div>
+</asp:Content>
+<$ } $>

@@ -1,0 +1,77 @@
+<%@ Page Title="购物车" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Cart.aspx.cs" Inherits="<$= projectName $>.Web.Cart" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .cart-container { background: var(--white); padding: 30px; border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 30px; }
+        .cart-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px; }
+        .cart-table { width: 100%; border-collapse: collapse; }
+        .cart-table th, .cart-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        .qty-input { width: 60px; padding: 5px; text-align: center; border: 1px solid var(--border-color); border-radius: 4px; }
+        .cart-summary { text-align: right; margin-top: 30px; }
+        .cart-summary h3 { font-size: 1.5rem; color: var(--text-dark); margin-bottom: 20px; }
+        .total-price { color: var(--secondary-color); font-size: 2rem; font-weight: bold; }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="container">
+        <$ if (config.modules.shoppingCart) { $>
+        <div class="cart-container">
+            <div class="cart-header">
+                <h2>我的购物车</h2>
+            </div>
+            
+            <asp:Repeater ID="rptCart" runat="server" OnItemCommand="rptCart_ItemCommand">
+                <HeaderTemplate>
+                    <table class="cart-table">
+                        <thead>
+                            <tr>
+                                <th>商品</th>
+                                <th>单价</th>
+                                <th>数量</th>
+                                <th>小计</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                </HeaderTemplate>
+                <ItemTemplate>
+                            <tr>
+                                <td>
+                                    <%# Eval("ProductName") %> 
+                                    <span style="color:var(--text-light); font-size:0.9em;"><%# Eval("SkuName") != DBNull.Value ? "[" + Eval("SkuName") + "]" : "" %></span>
+                                </td>
+                                <td>￥<%# Eval("Price") %></td>
+                                <td>
+                                    <asp:TextBox ID="txtQty" runat="server" CssClass="qty-input" Text='<%# Eval("Quantity") %>' TextMode="Number" min="1"></asp:TextBox>
+                                </td>
+                                <td>￥<%# Convert.ToDecimal(Eval("Price")) * Convert.ToInt32(Eval("Quantity")) %></td>
+                                <td>
+                                    <asp:LinkButton ID="lnkDelete" runat="server" CommandName="Delete" CommandArgument='<%# Eval("CartItemId") %>' CssClass="text-danger" style="cursor:pointer;">移除</asp:LinkButton>
+                                </td>
+                            </tr>
+                </ItemTemplate>
+                <FooterTemplate>
+                        </tbody>
+                    </table>
+                </FooterTemplate>
+            </asp:Repeater>
+
+            <asp:Panel ID="pnlEmpty" runat="server" Visible="false" style="text-align: center; padding: 50px 0; color: var(--text-light);">
+                <h3>购物车是空的</h3>
+                <a href="Default.aspx" class="btn" style="margin-top: 20px;">去逛逛</a>
+            </asp:Panel>
+
+            <div class="cart-summary" id="divSummary" runat="server">
+                <h3>总计: <span class="total-price">￥<asp:Literal ID="litTotal" runat="server" Text="0.00"></asp:Literal></span></h3>
+                <asp:Button ID="btnCheckout" runat="server" Text="去结算" CssClass="btn btn-lg" PostBackUrl="~/Checkout.aspx" CausesValidation="false" />
+            </div>
+        </div>
+        <$ } else { $>
+        <div class="cart-container" style="text-align: center;">
+            <h2>购物车已禁用</h2>
+            <p>请在商品详情页点击“立即购买”进行结算。</p>
+        </div>
+        <$ } $>
+    </div>
+</asp:Content>

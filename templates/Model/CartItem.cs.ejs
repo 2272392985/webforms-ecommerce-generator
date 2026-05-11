@@ -1,0 +1,17 @@
+using System;
+
+namespace <$= projectName $>.Model
+{
+    public class CartItem
+    {
+        public int CartItemId { get; set; }
+        public int? UserId { get; set; }
+        public string SessionId { get; set; }
+        public int ProductId { get; set; }
+        public int? SkuId { get; set; }
+        public int Quantity { get; set; }
+        public DateTime CreatedDate { get; set; }
+        public DateTime ModifiedDate { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+}

@@ -1,0 +1,436 @@
+﻿-- SQL Server Schema for <$= projectName $>
+
+IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = '<$= projectName $>')
+BEGIN
+    CREATE DATABASE [<$= projectName $>];
+END
+GO
+
+USE [<$= projectName $>];
+GO
+
+CREATE TABLE Users (
+    UserId INT IDENTITY(1,1) PRIMARY KEY,
+    Username NVARCHAR(50) NOT NULL UNIQUE,
+    PasswordHash NVARCHAR(256) NOT NULL,
+    Salt NVARCHAR(50) NULL,
+    Role NVARCHAR(20) NOT NULL, -- Admin, Customer, Merchant
+    Email NVARCHAR(100),
+    Points INT NOT NULL DEFAULT 0,
+    Balance DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+    DiscountRate DECIMAL(18,4) NOT NULL DEFAULT 1.0000,
+    Avatar NVARCHAR(500) NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE Categories (
+    CategoryId INT IDENTITY(1,1) PRIMARY KEY,
+    CategoryName NVARCHAR(100) NOT NULL,
+    ParentId INT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE Products (
+    ProductId INT IDENTITY(1,1) PRIMARY KEY,
+    CategoryId INT NOT NULL,
+    ProductName NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX),
+    Price DECIMAL(18,2) NOT NULL,
+    Stock INT NOT NULL DEFAULT 0,
+<$ if (config.userSystem === 'three-types') { $>
+    MerchantId INT NULL,
+<$ } $>
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE ProductSkus (
+    SkuId INT IDENTITY(1,1) PRIMARY KEY,
+    ProductId INT NOT NULL,
+    SkuName NVARCHAR(100) NOT NULL,
+    Price DECIMAL(18,2) NOT NULL,
+    Stock INT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE ProductImages (
+    ImageId INT IDENTITY(1,1) PRIMARY KEY,
+    ProductId INT NOT NULL,
+    ImageUrl NVARCHAR(500) NOT NULL,
+    SortOrder INT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+<$ if (config.modules.shoppingCart) { $>
+CREATE TABLE CartItems (
+    CartItemId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NULL,
+    SessionId NVARCHAR(100) NULL,
+    ProductId INT NOT NULL,
+    SkuId INT NULL,
+    Quantity INT NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+CREATE TABLE Orders (
+    OrderId INT IDENTITY(1,1) PRIMARY KEY,
+    OrderNo NVARCHAR(50) NOT NULL UNIQUE,
+    UserId INT NOT NULL,
+    TotalAmount DECIMAL(18,2) NOT NULL,
+    Status NVARCHAR(20) NOT NULL, -- Pending, Paid, Shipped, Completed, Cancelled
+    TrackingCompany NVARCHAR(100) NULL,
+    TrackingNumber NVARCHAR(100) NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE OrderItems (
+    OrderItemId INT IDENTITY(1,1) PRIMARY KEY,
+    OrderId INT NOT NULL,
+    ProductId INT NOT NULL,
+    SkuId INT NULL,
+    Quantity INT NOT NULL,
+    UnitPrice DECIMAL(18,2) NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE UserAddresses (
+    AddressId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NOT NULL,
+    ReceiverName NVARCHAR(50) NOT NULL,
+    Phone NVARCHAR(20) NOT NULL,
+    AddressDetail NVARCHAR(500) NOT NULL,
+    IsDefault BIT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE OrderAddress (
+    OrderAddressId INT IDENTITY(1,1) PRIMARY KEY,
+    OrderId INT NOT NULL,
+    ReceiverName NVARCHAR(50) NOT NULL,
+    Phone NVARCHAR(20) NOT NULL,
+    AddressDetail NVARCHAR(500) NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE SiteSettings (
+    SettingId INT IDENTITY(1,1) PRIMARY KEY,
+    SettingKey NVARCHAR(100) NOT NULL UNIQUE,
+    SettingValue NVARCHAR(MAX),
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+<$ if (config.userSystem === 'three-types') { $>
+CREATE TABLE MerchantApplications (
+    ApplicationId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NOT NULL,
+    StoreName NVARCHAR(100) NOT NULL,
+    ContactName NVARCHAR(50) NOT NULL,
+    ContactPhone NVARCHAR(30) NOT NULL,
+    Description NVARCHAR(MAX) NULL,
+    Status NVARCHAR(20) NOT NULL DEFAULT 'Pending',
+    ReviewNote NVARCHAR(500) NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.homeCarousel) { $>
+CREATE TABLE Slides (
+    SlideId INT IDENTITY(1,1) PRIMARY KEY,
+    ImageUrl NVARCHAR(500) NOT NULL,
+    LinkUrl NVARCHAR(500) NULL,
+    SortOrder INT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.floorModules) { $>
+CREATE TABLE FeaturedProducts (
+    FeaturedId INT IDENTITY(1,1) PRIMARY KEY,
+    ProductId INT NOT NULL,
+    Type NVARCHAR(50) NOT NULL, -- New, Hot
+    SortOrder INT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.productReviews) { $>
+CREATE TABLE ProductReviews (
+    ReviewId INT IDENTITY(1,1) PRIMARY KEY,
+    ProductId INT NOT NULL,
+    UserId INT NOT NULL,
+    Rating INT NOT NULL,
+    Comment NVARCHAR(MAX),
+    Reply NVARCHAR(MAX) NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.signalRChat) { $>
+CREATE TABLE ChatSessions (
+    SessionId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NOT NULL,
+    MerchantId INT NULL,
+    ProductId INT NULL,
+    Status NVARCHAR(20) NOT NULL, -- Active, Closed
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE ChatMessages (
+    MessageId INT IDENTITY(1,1) PRIMARY KEY,
+    ChatSessionId INT NOT NULL,
+    SenderId INT NOT NULL,
+    ReceiverId INT NULL,
+    Content NVARCHAR(MAX) NOT NULL,
+    IsRead BIT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.coupons) { $>
+CREATE TABLE Coupons (
+    CouponId INT IDENTITY(1,1) PRIMARY KEY,
+    CouponCode NVARCHAR(50) NOT NULL UNIQUE,
+    DiscountAmount DECIMAL(18,2) NOT NULL,
+    MinOrderAmount DECIMAL(18,2) NOT NULL,
+    ValidFrom DATETIME NOT NULL,
+    ValidTo DATETIME NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE UserCoupons (
+    UserCouponId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NOT NULL,
+    CouponId INT NOT NULL,
+    Status NVARCHAR(20) NOT NULL, -- Unused, Used, Expired
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE OrderCoupons (
+    OrderCouponId INT IDENTITY(1,1) PRIMARY KEY,
+    OrderId INT NOT NULL,
+    CouponId INT NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.emailNotification) { $>
+CREATE TABLE EmailTemplates (
+    TemplateId INT IDENTITY(1,1) PRIMARY KEY,
+    TemplateCode NVARCHAR(50) NOT NULL UNIQUE,
+    Subject NVARCHAR(200) NOT NULL,
+    Body NVARCHAR(MAX) NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE EmailLogs (
+    LogId INT IDENTITY(1,1) PRIMARY KEY,
+    ToEmail NVARCHAR(100) NOT NULL,
+    Subject NVARCHAR(200) NOT NULL,
+    Body NVARCHAR(MAX) NOT NULL,
+    IsSuccess BIT NOT NULL DEFAULT 0,
+    ErrorMessage NVARCHAR(500) NULL,
+    SentDate DATETIME NOT NULL DEFAULT GETDATE(),
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.favorites) { $>
+CREATE TABLE UserFavorites (
+    FavoriteId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NOT NULL,
+    ProductId INT NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+CREATE TABLE SalesHistory (
+    RecordId INT IDENTITY(1,1) PRIMARY KEY,
+    ProductId INT NOT NULL,
+    Quantity INT NOT NULL DEFAULT 0,
+    Revenue DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+    SaleDate DATE NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE StockLog (
+    LogId INT IDENTITY(1,1) PRIMARY KEY,
+    OrderNo NVARCHAR(50) NOT NULL,
+    ChangeType NVARCHAR(20) NOT NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+CREATE TABLE OrderStatusLog (
+    LogId INT IDENTITY(1,1) PRIMARY KEY,
+    OrderNo NVARCHAR(50) NOT NULL,
+    FromStatus NVARCHAR(20) NULL,
+    ToStatus NVARCHAR(20) NOT NULL,
+    OperatorId INT NULL,
+    Remark NVARCHAR(500) NULL,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+GO
+
+<$ if (config.modules.notificationCenter) { $>
+CREATE TABLE Notifications (
+    NotificationId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NOT NULL,
+    Title NVARCHAR(200) NOT NULL,
+    Content NVARCHAR(1000) NULL,
+    Type NVARCHAR(30) NOT NULL,
+    RelatedId NVARCHAR(100) NULL,
+    IsRead BIT NOT NULL DEFAULT 0,
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.recycleBin) { $>
+CREATE TABLE RecycleBin (
+    RecycleId INT IDENTITY(1,1) PRIMARY KEY,
+    TableName NVARCHAR(100) NOT NULL,
+    RecordId INT NOT NULL,
+    RecordSummary NVARCHAR(500) NULL,
+    DeletedBy INT NULL,
+    DeletedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+<$ if (config.modules.browsingHistory) { $>
+CREATE TABLE BrowseHistory (
+    HistoryId INT IDENTITY(1,1) PRIMARY KEY,
+    UserId INT NULL,
+    SessionId NVARCHAR(100) NULL,
+    ProductId INT NOT NULL,
+    ViewedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    ModifiedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    IsDeleted BIT NOT NULL DEFAULT 0
+);
+<$ } $>
+
+-- Basic Data
+<$ if (config.modules.passwordEncryption) { $>
+INSERT INTO Users (Username, PasswordHash, Salt, Role, Email) VALUES
+('admin', '1874231b926c59046a635522e07001a4a822dfbfaa5cb1059c59c86d85239f80', 'SeedSaltAdmin2026', 'Admin', 'admin@example.com'),
+('customer', '53c645696c2f9ad7e58907af47de1d85144e29eec315c90d3f3335cdc7c21b0e', 'SeedSaltCustomer2026', 'Customer', 'customer@example.com')
+<$ if(config.userSystem==='three-types'){ $>,
+('merchant', 'cb8b7d25b5f002a88bd72e9c22dd5636a9a18b89868191d4f0bc9c1a26f8f027', 'SeedSaltMerchant2026', 'Merchant', 'merchant@example.com')
+<$ } $>;
+<$ } else { $>
+INSERT INTO Users (Username, PasswordHash, Role, Email) VALUES
+('admin', 'admin123', 'Admin', 'admin@example.com'),
+('customer', '123456', 'Customer', 'customer@example.com')
+<$ if(config.userSystem==='three-types'){ $>,
+('merchant', 'merchant123', 'Merchant', 'merchant@example.com')
+<$ } $>;
+<$ } $>
+INSERT INTO Categories (CategoryName) VALUES
+<$- seed.categoryInserts $>;
+INSERT INTO SiteSettings (SettingKey, SettingValue) VALUES
+('SiteName', '<$= projectName $>'),
+('CarouselCount', '3'),
+('FooterText', '<$= projectName $> 在线商城'),
+('PageSize', '10');
+
+-- Seed Products (<$= seed.themeName $> 涓婚)
+INSERT INTO Products (CategoryId, ProductName, Description, Price, Stock<$ if(config.userSystem==='three-types'){ $>,MerchantId<$ } $>) VALUES
+<$- seed.productInserts $>;
+
+INSERT INTO ProductImages (ProductId, ImageUrl, SortOrder) VALUES
+<$- seed.imageInserts $>;
+
+INSERT INTO ProductSkus (ProductId, SkuName, Price, Stock) VALUES
+<$- seed.skuInserts $>;
+
+<$ if (config.modules.homeCarousel) { $>
+INSERT INTO Slides (ImageUrl, LinkUrl, SortOrder) VALUES 
+('https://picsum.photos/1200/400?random=1', '#', 1),
+('https://picsum.photos/1200/400?random=2', '#', 2);
+<$ } $>
+
+<$ if (config.modules.coupons) { $>
+INSERT INTO Coupons (CouponCode, DiscountAmount, MinOrderAmount, ValidFrom, ValidTo)
+VALUES ('SAVE20', 20.00, 100.00, DATEADD(day, -1, GETDATE()), DATEADD(year, 1, GETDATE()));
+<$ } $>
+
+<$ if (config.modules.emailNotification) { $>
+INSERT INTO EmailTemplates (TemplateCode, Subject, Body) VALUES
+('REGISTER_SUCCESS', '注册成功', '您好 {Username}，欢迎注册 {SiteName}。'),
+('ORDER_CREATED', '订单已创建', '您的订单 {OrderNo} 已创建，订单金额为 {Amount}。'),
+('ORDER_PAID', '订单支付成功', '您的订单 {OrderNo} 已支付成功，我们会尽快处理。'),
+('ORDER_SHIPPED', '订单已发货', '您的订单 {OrderNo} 已发货，物流公司：{TrackingCompany}，物流单号：{TrackingNumber}。'),
+('PASSWORD_RESET', '密码重置', '您好 {Username}，请点击以下链接重置密码：<a href="{ResetUrl}">{ResetUrl}</a>。链接1小时内有效。');
+<$ } $>
+
+
+
+
+

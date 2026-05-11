@@ -1,0 +1,107 @@
+<$ if (config.modules.productReviews) { $>
+using System;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Reviews : Page
+    {
+        private readonly ProductBLL productBLL = new ProductBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private void BindGrid()
+        {
+            gvReviews.DataSource = productBLL.SearchReviews(GetMerchantScope(), txtSearch.Text.Trim());
+            gvReviews.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvReviews.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvReviews.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void gvReviews_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvReviews.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvReviews_RowCommand(object sender, GridViewCommandEventArgs e)
+        {
+            if (e.CommandName != "EditReply")
+            {
+                return;
+            }
+
+            int reviewId = Convert.ToInt32(e.CommandArgument);
+            hfReviewId.Value = reviewId.ToString();
+            FillReply(reviewId);
+            pnlReply.Visible = true;
+        }
+
+        protected void btnCancelReply_Click(object sender, EventArgs e)
+        {
+            hfReviewId.Value = string.Empty;
+            txtReply.Text = string.Empty;
+            pnlReply.Visible = false;
+        }
+
+        protected void btnSaveReply_Click(object sender, EventArgs e)
+        {
+            int reviewId = int.Parse(hfReviewId.Value);
+            productBLL.ReplyReview(reviewId, txtReply.Text, GetMerchantScope());
+            txtReply.Text = string.Empty;
+            pnlReply.Visible = false;
+            lblMessage.Text = "回复已保存。";
+            lblMessage.CssClass = "message message-success";
+            BindGrid();
+        }
+
+        protected void gvReviews_RowDeleting(object sender, GridViewDeleteEventArgs e)
+        {
+            int reviewId = Convert.ToInt32(gvReviews.DataKeys[e.RowIndex].Value);
+            int? deletedBy = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            bool success = productBLL.DeleteReview(reviewId, GetMerchantScope(), deletedBy);
+            lblMessage.Text = success ? "评价已删除。" : "评价删除失败，请稍后重试。";
+            lblMessage.CssClass = success ? "message message-success" : "message message-error";
+            BindGrid();
+        }
+
+        private void FillReply(int reviewId)
+        {
+            DataTable data = productBLL.SearchReviews(GetMerchantScope(), txtSearch.Text.Trim());
+            DataRow[] rows = data.Select("ReviewId = " + reviewId);
+            txtReply.Text = rows.Length > 0 && rows[0]["Reply"] != DBNull.Value ? Convert.ToString(rows[0]["Reply"]) : string.Empty;
+        }
+
+        private int? GetMerchantScope()
+        {
+<$ if (config.userSystem === 'three-types') { $>
+            if (Session["Role"] != null && Session["Role"].ToString() == "Merchant")
+            {
+                return Convert.ToInt32(Session["UserId"]);
+            }
+<$ } $>
+            return null;
+        }
+    }
+}
+<$ } $>

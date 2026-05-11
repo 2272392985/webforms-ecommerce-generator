@@ -1,0 +1,126 @@
+using System;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+
+namespace <$= projectName $>.DAL
+{
+    public class NotificationDAL
+    {
+        public void Send(int userId, string title, string content, string type, string relatedId)
+        {
+            string sql = @"INSERT INTO Notifications (UserId, Title, Content, Type, RelatedId)
+                           VALUES (@UserId, @Title, @Content, @Type, @RelatedId)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@UserId", userId), new SqlParameter("@Title", title),
+                new SqlParameter("@Content", (object)content ?? DBNull.Value), new SqlParameter("@Type", type),
+                new SqlParameter("@RelatedId", (object)relatedId ?? DBNull.Value));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@UserId", userId), new MySqlParameter("@Title", title),
+                new MySqlParameter("@Content", (object)content ?? DBNull.Value), new MySqlParameter("@Type", type),
+                new MySqlParameter("@RelatedId", (object)relatedId ?? DBNull.Value));
+<$ } $>
+        }
+
+        public DataTable GetUserNotifications(int userId, int limit = 50)
+        {
+            string sql = @"SELECT * FROM Notifications WHERE UserId = @UserId AND IsDeleted = 0
+                           ORDER BY CreatedDate DESC LIMIT @Limit";
+<$ if (config.database === 'sqlserver') { $>
+            sql = sql.Replace("LIMIT @Limit", "OFFSET 0 ROWS FETCH NEXT @Limit ROWS ONLY");
+            return SqlHelper.ExecuteDataTable(sql, new SqlParameter("@UserId", userId), new SqlParameter("@Limit", limit));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@UserId", userId), new MySqlParameter("@Limit", limit));
+<$ } $>
+        }
+
+        public int GetUnreadCount(int userId)
+        {
+            string sql = "SELECT COUNT(1) FROM Notifications WHERE UserId = @UserId AND IsRead = 0 AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            return Convert.ToInt32(SqlHelper.ExecuteScalar(sql, new SqlParameter("@UserId", userId)));
+<$ } else { $>
+            return Convert.ToInt32(SqlHelper.ExecuteScalar(sql, new MySqlParameter("@UserId", userId)));
+<$ } $>
+        }
+
+        public void MarkAllRead(int userId)
+        {
+            string sql = "UPDATE Notifications SET IsRead = 1 WHERE UserId = @UserId AND IsRead = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@UserId", userId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@UserId", userId));
+<$ } $>
+        }
+
+        public void MarkRead(int notificationId)
+        {
+            string sql = "UPDATE Notifications SET IsRead = 1 WHERE NotificationId = @Id";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@Id", notificationId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@Id", notificationId));
+<$ } $>
+        }
+
+        public bool DeleteNotification(int notificationId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT Title FROM Notifications WHERE NotificationId = @Id AND IsDeleted = 0",
+                    new SqlParameter("@Id", notificationId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Notifications SET IsDeleted = 1 WHERE NotificationId = @Id AND IsDeleted = 0",
+                    new SqlParameter("@Id", notificationId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "Notifications"),
+                    new SqlParameter("@RecordId", notificationId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT Title FROM Notifications WHERE NotificationId = @Id AND IsDeleted = 0",
+                    new MySqlParameter("@Id", notificationId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Notifications SET IsDeleted = 1 WHERE NotificationId = @Id AND IsDeleted = 0",
+                    new MySqlParameter("@Id", notificationId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "Notifications"),
+                    new MySqlParameter("@RecordId", notificationId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteNonQuery("UPDATE Notifications SET IsDeleted = 1 WHERE NotificationId = @Id", new SqlParameter("@Id", notificationId)) > 0;
+<$ } else { $>
+            return SqlHelper.ExecuteNonQuery("UPDATE Notifications SET IsDeleted = 1 WHERE NotificationId = @Id", new MySqlParameter("@Id", notificationId)) > 0;
+<$ } $>
+<$ } $>
+        }
+
+        public void NotifyOrderStatus(int userId, string orderNo, string status)
+        {
+            string title = "订单状态更新";
+            string content = string.Format("您的订单 {0} 状态已变更为：{1}", orderNo, status);
+            Send(userId, title, content, "order", orderNo);
+        }
+    }
+}

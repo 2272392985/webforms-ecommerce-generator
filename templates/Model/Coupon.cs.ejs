@@ -1,0 +1,19 @@
+<$ if (config.modules.coupons) { $>
+using System;
+
+namespace <$= projectName $>.Model
+{
+    public class Coupon
+    {
+        public int CouponId { get; set; }
+        public string CouponCode { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public decimal MinOrderAmount { get; set; }
+        public DateTime ValidFrom { get; set; }
+        public DateTime ValidTo { get; set; }
+        public DateTime CreatedDate { get; set; }
+        public DateTime ModifiedDate { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+}
+<$ } $>

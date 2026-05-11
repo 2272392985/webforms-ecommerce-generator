@@ -1,0 +1,32 @@
+<%@ Page Title="收银台" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Pay.aspx.cs" Inherits="<$= projectName $>.Web.Pay" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .pay-container { max-width: 600px; margin: 60px auto; background: var(--white); padding: 40px; border-radius: var(--radius); box-shadow: var(--shadow); text-align: center; }
+        .pay-container h2 { margin-bottom: 20px; color: var(--text-dark); }
+        .amount { font-size: 2.5rem; color: var(--secondary-color); font-weight: bold; margin: 30px 0; }
+        .mock-qr { width: 200px; height: 200px; background: #f0f0f0; margin: 0 auto 30px; display: flex; align-items: center; justify-content: center; border: 1px solid #ddd; }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="pay-container">
+        <h2>模拟沙盒支付</h2>
+        <p>订单号：<asp:Literal ID="litOrderNo" runat="server"></asp:Literal></p>
+        
+        <div class="amount">￥<asp:Literal ID="litAmount" runat="server"></asp:Literal></div>
+        
+        <div class="mock-qr">
+            <!-- Simulated QR code for Alipay Sandbox -->
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=MockPayment" alt="QR Code" />
+        </div>
+        
+        <p style="color: var(--text-light); margin-bottom: 30px;">请使用支付宝沙盒 APP 扫码支付，或直接点击下方按钮模拟支付成功。</p>
+        
+        <asp:Button ID="btnMockPay" runat="server" Text="模拟支付成功" CssClass="btn" style="width: 100%; padding: 15px; font-size: 1.2rem;" OnClick="btnMockPay_Click" />
+        <$ if (config.modules.payment === 'sandbox') { $>
+        <asp:Button ID="btnAlipaySandbox" runat="server" Text="提交到支付宝沙箱" CssClass="btn btn-outline" style="width: 100%; padding: 15px; font-size: 1.2rem; margin-top: 12px;" OnClick="btnAlipaySandbox_Click" />
+        <asp:Label ID="lblSandboxNotice" runat="server" ForeColor="#6B7280"></asp:Label>
+        <$ } $>
+    </div>
+</asp:Content>

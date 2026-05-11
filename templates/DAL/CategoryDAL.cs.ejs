@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    public class CategoryDAL
+    {
+        public List<Category> GetAllCategories()
+        {
+            return SearchCategories(null);
+        }
+
+        public List<Category> SearchCategories(string keyword)
+        {
+            List<Category> list = new List<Category>();
+            string sql = "SELECT * FROM Categories WHERE IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = null;
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND CategoryName LIKE @Keyword";
+                parameters = new SqlParameter[] { new SqlParameter("@Keyword", "%" + keyword.Trim() + "%") };
+            }
+<$ } else { $>
+            MySqlParameter[] parameters = null;
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND CategoryName LIKE @Keyword";
+                parameters = new MySqlParameter[] { new MySqlParameter("@Keyword", "%" + keyword.Trim() + "%") };
+            }
+<$ } $>
+            sql += " ORDER BY CategoryId DESC";
+
+            using (DataTable dt = SqlHelper.ExecuteQuery(sql, parameters))
+            {
+                foreach (DataRow row in dt.Rows)
+                {
+                    list.Add(new Category
+                    {
+                        CategoryId = Convert.ToInt32(row["CategoryId"]),
+                        CategoryName = row["CategoryName"].ToString(),
+                        ParentId = row["ParentId"] != DBNull.Value ? (int?)Convert.ToInt32(row["ParentId"]) : null,
+                        CreatedDate = Convert.ToDateTime(row["CreatedDate"]),
+                        ModifiedDate = Convert.ToDateTime(row["ModifiedDate"]),
+                        IsDeleted = Convert.ToBoolean(row["IsDeleted"])
+                    });
+                }
+            }
+            return list;
+        }
+
+        public bool InsertCategory(Category category)
+        {
+            string sql = "INSERT INTO Categories (CategoryName, ParentId) VALUES (@CategoryName, @ParentId)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@CategoryName", category.CategoryName),
+                new SqlParameter("@ParentId", (object)category.ParentId ?? DBNull.Value)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@CategoryName", category.CategoryName),
+                new MySqlParameter("@ParentId", (object)category.ParentId ?? DBNull.Value)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        /// <summary>
+        /// 两层架构兼容入口。
+        /// </summary>
+        public bool AddCategory(Category category)
+        {
+            return InsertCategory(category);
+        }
+
+        public bool UpdateCategory(Category category)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE Categories SET CategoryName = @CategoryName, ModifiedDate = GETDATE() WHERE CategoryId = @CategoryId AND IsDeleted = 0";
+            SqlParameter[] parameters = {
+                new SqlParameter("@CategoryName", category.CategoryName),
+                new SqlParameter("@CategoryId", category.CategoryId)
+            };
+<$ } else { $>
+            string sql = "UPDATE Categories SET CategoryName = @CategoryName, ModifiedDate = NOW() WHERE CategoryId = @CategoryId AND IsDeleted = 0";
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@CategoryName", category.CategoryName),
+                new MySqlParameter("@CategoryId", category.CategoryId)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteCategory(int categoryId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE Categories SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE CategoryId = @CategoryId";
+            SqlParameter[] parameters = { new SqlParameter("@CategoryId", categoryId) };
+<$ } else { $>
+            string sql = "UPDATE Categories SET IsDeleted = 1, ModifiedDate = NOW() WHERE CategoryId = @CategoryId";
+            MySqlParameter[] parameters = { new MySqlParameter("@CategoryId", categoryId) };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteCategory(int categoryId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT CategoryName FROM Categories WHERE CategoryId = @CategoryId AND IsDeleted = 0",
+                    new SqlParameter("@CategoryId", categoryId));
+                if (summary == null || summary == DBNull.Value)
+                {
+                    return false;
+                }
+
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Categories SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE CategoryId = @CategoryId AND IsDeleted = 0",
+                    new SqlParameter("@CategoryId", categoryId));
+                if (affected <= 0)
+                {
+                    return false;
+                }
+
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "Categories"),
+                    new SqlParameter("@RecordId", categoryId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT CategoryName FROM Categories WHERE CategoryId = @CategoryId AND IsDeleted = 0",
+                    new MySqlParameter("@CategoryId", categoryId));
+                if (summary == null || summary == DBNull.Value)
+                {
+                    return false;
+                }
+
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Categories SET IsDeleted = 1, ModifiedDate = NOW() WHERE CategoryId = @CategoryId AND IsDeleted = 0",
+                    new MySqlParameter("@CategoryId", categoryId));
+                if (affected <= 0)
+                {
+                    return false;
+                }
+
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "Categories"),
+                    new MySqlParameter("@RecordId", categoryId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteCategory(categoryId);
+<$ } $>
+        }
+    }
+}

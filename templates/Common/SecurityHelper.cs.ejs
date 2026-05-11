@@ -1,0 +1,42 @@
+using System;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace <$= projectName $>.Common
+{
+    /// <summary>
+    /// 提供密码加盐哈希与安全随机字符串生成能力。
+    /// </summary>
+    public static class SecurityHelper
+    {
+        public static string CreateSalt(int size = 16)
+        {
+            byte[] bytes = new byte[size];
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(bytes);
+            }
+            return Convert.ToBase64String(bytes);
+        }
+
+        public static string Sha256(string value, string salt)
+        {
+            using (var sha = SHA256.Create())
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes((value ?? string.Empty) + (salt ?? string.Empty));
+                byte[] hashBytes = sha.ComputeHash(bytes);
+                StringBuilder builder = new StringBuilder();
+                for (int i = 0; i < hashBytes.Length; i++)
+                {
+                    builder.Append(hashBytes[i].ToString("x2"));
+                }
+                return builder.ToString();
+            }
+        }
+
+        public static bool VerifyPassword(string password, string salt, string hash)
+        {
+            return string.Equals(Sha256(password, salt), hash, StringComparison.Ordinal);
+        }
+    }
+}

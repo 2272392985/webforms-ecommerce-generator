@@ -1,0 +1,99 @@
+<%@ Page Title="订单管理" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Orders.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Orders" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">订单管理</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card">
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索订单号、物流单号或状态"></asp:TextBox>
+            </div>
+            <div class="toolbar-actions">
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+                <$ if (config.modules.dataExport) { $>
+                <asp:Button ID="btnExport" runat="server" Text="导出Excel" CssClass="btn btn-outline" OnClick="btnExport_Click" />
+                <$ } $>
+            </div>
+        </div>
+
+        <asp:GridView ID="gvOrders" runat="server" AutoGenerateColumns="False" CssClass="table table-compact"
+            AllowPaging="True" PageSize="10" OnPageIndexChanging="gvOrders_PageIndexChanging"
+            OnRowCommand="gvOrders_RowCommand" DataKeyNames="OrderId">
+            <Columns>
+                <asp:BoundField DataField="OrderId" HeaderText="ID" />
+                <asp:BoundField DataField="OrderNo" HeaderText="订单号" />
+                <asp:BoundField DataField="TotalAmount" HeaderText="订单金额" DataFormatString="¥{0:F2}" />
+                <asp:BoundField DataField="Status" HeaderText="状态" />
+                <asp:TemplateField HeaderText="物流信息">
+                    <ItemTemplate>
+                        <div class="cell-muted">
+                            <%# Eval("TrackingCompany") != DBNull.Value && !string.IsNullOrEmpty(Eval("TrackingCompany").ToString()) ? Eval("TrackingCompany") + " / " + Eval("TrackingNumber") : "待填写" %>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+                <asp:BoundField DataField="CreatedDate" HeaderText="下单时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnShip" runat="server" CommandName="Ship" CommandArgument='<%# Eval("OrderId") %>'
+                                Visible='<%# Eval("Status").ToString() == "Paid" %>' Text="去发货" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                            <asp:LinkButton ID="btnCancel" runat="server" CommandName="CancelOrder" CommandArgument='<%# Eval("OrderNo") %>'
+                                Visible='<%# Eval("Status").ToString() == "Pending" %>' Text="取消订单" CssClass="btn btn-sm btn-outline btn-danger-action"></asp:LinkButton>
+                            <asp:LinkButton ID="btnRefund" runat="server" CommandName="RefundOrder" CommandArgument='<%# Eval("OrderNo") %>'
+                                Visible='<%# Eval("Status").ToString() == "RefundRequested" %>' Text="同意退款" CssClass="btn btn-sm btn-outline btn-action-soft"></asp:LinkButton>
+                            <asp:LinkButton ID="btnComplete" runat="server" CommandName="CompleteOrder" CommandArgument='<%# Eval("OrderNo") %>'
+                                Visible='<%# Eval("Status").ToString() == "Received" %>' Text="标记完成" CssClass="btn btn-sm btn-outline btn-action-soft"></asp:LinkButton>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+            <EmptyDataTemplate><div class="empty-row">暂无订单数据</div></EmptyDataTemplate>
+        </asp:GridView>
+
+        <asp:Panel ID="pnlShip" runat="server" Visible="false" class="card card-sub">
+            <h3 style="margin-bottom:16px;">填写物流信息</h3>
+            <asp:HiddenField ID="hfShipOrderId" runat="server" />
+            <div class="form-group">
+                <label>物流公司</label>
+                <asp:TextBox ID="txtCompany" runat="server" CssClass="form-control"></asp:TextBox>
+            </div>
+            <div class="form-group">
+                <label>物流单号</label>
+                <asp:TextBox ID="txtTrackingNo" runat="server" CssClass="form-control"></asp:TextBox>
+            </div>
+            <div class="panel-actions">
+                <asp:Button ID="btnCancelShip" runat="server" Text="取消" CssClass="btn btn-outline" OnClick="btnCancelShip_Click" />
+                <asp:Button ID="btnConfirmShip" runat="server" Text="确认发货" CssClass="btn" OnClick="btnConfirmShip_Click" />
+            </div>
+        </asp:Panel>
+    </div>
+
+    <style>
+        .toolbar { margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .toolbar-left { flex: 1 1 320px; }
+        .toolbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .toolbar-search { max-width: 360px; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top; }
+        .table-compact th { padding: 12px 14px; background-color: #f9fafb; font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+        .table-compact td { padding: 13px 14px; font-size: 0.94rem; line-height: 1.45; }
+        .cell-muted { color: var(--text-light); }
+        .empty-row { padding: 24px; text-align: center; color: var(--text-light); }
+        .pagination { margin-top: 18px; display: flex; justify-content: flex-end; }
+        .pagination td { padding: 0; border: none; }
+        .pagination a, .pagination span { padding: 8px 12px; margin-left: 5px; border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-dark); text-decoration: none; }
+        .pagination span { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+        .action-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .action-group .btn-sm { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; height: 36px; padding: 0 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1; font-weight: 600; text-decoration: none; border: 1px solid transparent; }
+        .btn-action { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+        .btn-action:hover { background-color: #4338CA; border-color: #4338CA; color: #fff; }
+        .btn-action-soft { color: var(--primary-color); border-color: #C7D2FE; background-color: #EEF2FF; }
+        .btn-action-soft:hover { background-color: #E0E7FF; color: #3730A3; border-color: #A5B4FC; }
+        .btn-danger-action { background-color: #fff; color: #EF4444; border-color: #FCA5A5; }
+        .btn-danger-action:hover { background-color: #EF4444; color: #fff; border-color: #EF4444; }
+        .card-sub { margin-top: 20px; max-width: 520px; padding: 22px; border: 1px solid var(--border-color); box-shadow: none; }
+        .panel-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    </style>
+</asp:Content>

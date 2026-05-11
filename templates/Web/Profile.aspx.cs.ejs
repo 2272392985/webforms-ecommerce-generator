@@ -1,0 +1,151 @@
+using System;
+using System.IO;
+using System.Web;
+using System.Web.UI;
+<$ if (config.architecture === 'three-layer') { $>
+using <$= projectName $>.BLL;
+<$ } else { $>
+using <$= projectName $>.DAL;
+<$ } $>
+<$ if (config.modules.passwordEncryption) { $>
+using <$= projectName $>.Common;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Profile : Page
+    {
+<$ if (config.architecture === 'three-layer') { $>
+        private UserBLL userBLL = new UserBLL();
+        User GetUserById(int id) => userBLL.GetUserById(id);
+        void UpdateProfile(int id, string email, string avatar) => userBLL.UpdateProfile(id, email, avatar);
+        User GetUserByUsername(string u) => userBLL.GetUserByUsername(u);
+<$ } else { $>
+        private UserDAL userDAL = new UserDAL();
+        User GetUserById(int id) => userDAL.GetUserById(id);
+        void UpdateProfile(int id, string email, string avatar) => userDAL.UpdateProfile(id, email, avatar);
+        User GetUserByUsername(string u) => userDAL.GetUserByUsername(u);
+<$ } $>
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (Session["UserId"] == null) { Response.Redirect("Login.aspx"); return; }
+            if (!IsPostBack) BindProfile();
+        }
+
+        private void BindProfile()
+        {
+            int userId = (int)Session["UserId"];
+            User u = GetUserById(userId);
+            if (u != null)
+            {
+                txtUsername.Text = u.Username;
+                txtEmail.Text = u.Email;
+                txtRole.Text = u.Role;
+                if (!string.IsNullOrEmpty(u.Avatar))
+                    imgAvatar.ImageUrl = u.Avatar;
+            }
+        }
+
+        protected void btnSave_Click(object sender, EventArgs e)
+        {
+            int userId = (int)Session["UserId"];
+            string email = txtEmail.Text.Trim();
+            string currentAvatar = GetUserById(userId)?.Avatar;
+            UpdateProfile(userId, email, currentAvatar);
+            lblMsg.Text = "资料已保存";
+            lblMsg.CssClass = "message message-success";
+        }
+
+        protected void btnUpload_Click(object sender, EventArgs e)
+        {
+            if (!fuAvatar.HasFile)
+            {
+                lblAvatarMsg.Text = "请选择图片";
+                lblAvatarMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+            string ext = Path.GetExtension(fuAvatar.FileName).ToLower();
+            if (ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".gif")
+            {
+                lblAvatarMsg.Text = "仅支持 jpg/png/gif";
+                lblAvatarMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+            if (fuAvatar.PostedFile.ContentLength > 2 * 1024 * 1024)
+            {
+                lblAvatarMsg.Text = "图片不能超过 2MB";
+                lblAvatarMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+
+            string fileName = "avatar_" + Session["UserId"] + "_" + DateTime.Now.Ticks + ext;
+            string folder = Server.MapPath("~/uploads/avatars/");
+            if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
+            fuAvatar.SaveAs(Path.Combine(folder, fileName));
+
+            string avatarUrl = "~/uploads/avatars/" + fileName;
+            int userId = (int)Session["UserId"];
+            string email = GetUserById(userId)?.Email;
+            UpdateProfile(userId, email, avatarUrl);
+
+            imgAvatar.ImageUrl = avatarUrl;
+            lblAvatarMsg.Text = "头像已更新";
+            lblAvatarMsg.ForeColor = System.Drawing.Color.FromArgb(16, 185, 129);
+        }
+
+        protected void btnChangePassword_Click(object sender, EventArgs e)
+        {
+            int userId = (int)Session["UserId"];
+            string oldPwd = txtOldPassword.Text.Trim();
+            string newPwd = txtNewPassword.Text.Trim();
+            string confirmPwd = txtConfirmPassword.Text.Trim();
+
+            if (string.IsNullOrEmpty(oldPwd) || string.IsNullOrEmpty(newPwd))
+            {
+                lblPwdMsg.Text = "密码不能为空";
+                lblPwdMsg.CssClass = "message message-error";
+                return;
+            }
+            if (newPwd.Length < 6)
+            {
+                lblPwdMsg.Text = "新密码至少6位";
+                lblPwdMsg.CssClass = "message message-error";
+                return;
+            }
+            if (newPwd != confirmPwd)
+            {
+                lblPwdMsg.Text = "两次密码不一致";
+                lblPwdMsg.CssClass = "message message-error";
+                return;
+            }
+
+            User u = GetUserById(userId);
+            if (u == null) return;
+
+<$ if (config.modules.passwordEncryption) { $>
+            if (!SecurityHelper.VerifyPassword(oldPwd, u.Salt, u.PasswordHash))
+            {
+                lblPwdMsg.Text = "当前密码不正确";
+                lblPwdMsg.CssClass = "message message-error";
+                return;
+            }
+            string newSalt = SecurityHelper.CreateSalt();
+            string newHash = SecurityHelper.Sha256(newPwd, newSalt);
+            userDAL.UpdatePassword(userId, newHash, newSalt);
+<$ } else { $>
+            if (u.PasswordHash != oldPwd)
+            {
+                lblPwdMsg.Text = "当前密码不正确";
+                lblPwdMsg.CssClass = "message message-error";
+                return;
+            }
+            userDAL.UpdatePassword(userId, newPwd, null);
+<$ } $>
+
+            lblPwdMsg.Text = "密码已修改";
+            lblPwdMsg.CssClass = "message message-success";
+        }
+    }
+}

@@ -1,0 +1,41 @@
+using System.Collections.Generic;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    public class CategoryBLL
+    {
+        private CategoryDAL dal = new CategoryDAL();
+
+        public List<Category> GetAllCategories()
+        {
+            return dal.GetAllCategories();
+        }
+
+        public List<Category> SearchCategories(string keyword)
+        {
+            return dal.SearchCategories(keyword);
+        }
+
+        public bool AddCategory(Category category)
+        {
+            return dal.InsertCategory(category);
+        }
+
+        public bool UpdateCategory(Category category)
+        {
+            return dal.UpdateCategory(category);
+        }
+
+        public bool DeleteCategory(int categoryId)
+        {
+            return dal.DeleteCategory(categoryId);
+        }
+
+        public bool DeleteCategory(int categoryId, int? deletedBy)
+        {
+            return dal.DeleteCategory(categoryId, deletedBy);
+        }
+    }
+}

@@ -1,0 +1,64 @@
+<$ if (config.userSystem === 'three-types') { $>
+<%@ Page Title="商家审核" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="MerchantApplications.aspx.cs" Inherits="<$= projectName $>.Web.Admin.MerchantApplications" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">商家审核</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card">
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索用户名、店铺名、联系人或手机号"></asp:TextBox>
+            </div>
+            <div class="toolbar-actions">
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+            </div>
+        </div>
+
+        <asp:GridView ID="gvApplications" runat="server" AutoGenerateColumns="False" CssClass="table table-compact"
+            DataKeyNames="ApplicationId" AllowPaging="True" PageSize="10"
+            OnRowCommand="gvApplications_RowCommand" OnPageIndexChanging="gvApplications_PageIndexChanging">
+            <Columns>
+                <asp:BoundField DataField="ApplicationId" HeaderText="ID" />
+                <asp:BoundField DataField="Username" HeaderText="申请用户" />
+                <asp:BoundField DataField="StoreName" HeaderText="店铺名称" />
+                <asp:BoundField DataField="ContactName" HeaderText="联系人" />
+                <asp:BoundField DataField="ContactPhone" HeaderText="联系电话" />
+                <asp:BoundField DataField="Status" HeaderText="状态" />
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnApprove" runat="server" CommandName="Approve" CommandArgument='<%# Eval("ApplicationId") %>' Text="通过" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                            <asp:LinkButton ID="btnReject" runat="server" CommandName="Reject" CommandArgument='<%# Eval("ApplicationId") %>' Text="拒绝" CssClass="btn btn-sm btn-outline btn-danger-action"></asp:LinkButton>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+            <EmptyDataTemplate><div class="empty-row">暂无商家入驻申请</div></EmptyDataTemplate>
+        </asp:GridView>
+    </div>
+
+    <style>
+        .toolbar { margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .toolbar-left { flex: 1 1 320px; }
+        .toolbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .toolbar-search { max-width: 360px; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top; }
+        .table-compact th { padding: 12px 14px; background-color: #f9fafb; font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+        .table-compact td { padding: 13px 14px; font-size: 0.94rem; line-height: 1.45; }
+        .pagination { margin-top: 20px; display: flex; justify-content: flex-end; }
+        .pagination td { padding: 0; border: none; }
+        .pagination a, .pagination span { padding: 8px 12px; margin-left: 5px; border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-dark); text-decoration: none; }
+        .pagination span { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+        .empty-row { padding: 24px; text-align: center; color: var(--text-light); }
+        .action-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .action-group .btn-sm { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; height: 36px; padding: 0 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1; font-weight: 600; text-decoration: none; border: 1px solid transparent; }
+        .btn-action { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+        .btn-action:hover { background-color: #4338CA; border-color: #4338CA; color: #fff; }
+        .btn-danger-action { background-color: #fff; color: #EF4444; border-color: #FCA5A5; }
+        .btn-danger-action:hover { background-color: #EF4444; color: #fff; border-color: #EF4444; }
+    </style>
+</asp:Content>
+<$ } $>

@@ -1,0 +1,35 @@
+<$ if (config.userSystem === 'three-types') { $>
+using System;
+using System.Web.UI;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web
+{
+    public partial class MerchantApply : Page
+    {
+        private readonly UserBLL userBLL = new UserBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (Session["UserId"] == null)
+            {
+                Response.Redirect("Login.aspx?ReturnUrl=MerchantApply.aspx");
+            }
+        }
+
+        protected void btnSubmit_Click(object sender, EventArgs e)
+        {
+            int userId = (int)Session["UserId"];
+            bool success = userBLL.SubmitMerchantApplication(
+                userId,
+                txtStoreName.Text,
+                txtContactName.Text,
+                txtContactPhone.Text,
+                txtDescription.Text);
+
+            lblMessage.Text = success ? "申请已提交，请等待管理员审核。" : "提交失败，请填写完整的店铺和联系方式。";
+            lblMessage.ForeColor = success ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+        }
+    }
+}
+<$ } $>

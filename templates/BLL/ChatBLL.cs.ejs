@@ -1,0 +1,74 @@
+<$ if (config.modules.signalRChat) { $>
+using System;
+using System.Data;
+using <$= projectName $>.DAL;
+
+namespace <$= projectName $>.BLL
+{
+    /// <summary>
+    /// 在线客服会话与消息业务逻辑。
+    /// </summary>
+    public class ChatBLL
+    {
+        private ChatDAL dal = new ChatDAL();
+
+        public int GetUserIdByUsername(string username)
+        {
+            if (string.IsNullOrWhiteSpace(username) || username.StartsWith("Guest_", StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            return dal.GetUserIdByUsername(username);
+        }
+
+        public int GetPrimarySupportUserId()
+        {
+            return dal.GetPrimarySupportUserId();
+        }
+
+        public int GetOrCreateSession(int userId, int merchantId, int? productId = null)
+        {
+            if (userId <= 0 || merchantId <= 0)
+            {
+                return 0;
+            }
+
+            return dal.GetOrCreateSession(userId, merchantId, productId);
+        }
+
+        public void SaveMessage(int sessionId, int senderId, string content)
+        {
+            if (sessionId <= 0 || senderId <= 0 || string.IsNullOrWhiteSpace(content))
+            {
+                return;
+            }
+
+            dal.SaveMessage(sessionId, senderId, content.Trim());
+        }
+
+        public DataTable GetSessions(int? customerUserId = null, int? merchantUserId = null, int? includeSessionId = null)
+        {
+            return dal.GetSessions(customerUserId, merchantUserId, includeSessionId);
+        }
+
+        public DataRow GetSession(int sessionId)
+        {
+            return sessionId <= 0 ? null : dal.GetSession(sessionId);
+        }
+
+        public DataTable GetMessages(int sessionId)
+        {
+            return dal.GetMessages(sessionId);
+        }
+
+        public void MarkRead(int sessionId)
+        {
+            if (sessionId > 0)
+            {
+                dal.MarkRead(sessionId);
+            }
+        }
+    }
+}
+<$ } $>

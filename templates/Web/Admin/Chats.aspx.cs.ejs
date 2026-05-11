@@ -1,0 +1,105 @@
+<$ if (config.modules.signalRChat) { $>
+using System;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Chats : Page
+    {
+        private readonly ChatBLL chatBLL = new ChatBLL();
+
+        private int CurrentSessionId
+        {
+            get
+            {
+                return ViewState["CurrentSessionId"] == null ? 0 : Convert.ToInt32(ViewState["CurrentSessionId"]);
+            }
+            set
+            {
+                ViewState["CurrentSessionId"] = value;
+            }
+        }
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                BindSessions();
+            }
+        }
+
+        private void BindSessions()
+        {
+            DataTable data = chatBLL.GetSessions();
+            string keyword = txtSearch.Text.Trim().Replace("'", "''");
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                DataView view = data.DefaultView;
+                view.RowFilter = string.Format(
+                    "Convert(SessionId, 'System.String') LIKE '%{0}%' OR CustomerName LIKE '%{0}%' OR MerchantName LIKE '%{0}%' OR Status LIKE '%{0}%'",
+                    keyword);
+                gvSessions.DataSource = view;
+            }
+            else
+            {
+                gvSessions.DataSource = data;
+            }
+
+            gvSessions.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvSessions.PageIndex = 0;
+            BindSessions();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvSessions.PageIndex = 0;
+            BindSessions();
+        }
+
+        protected void gvSessions_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvSessions.PageIndex = e.NewPageIndex;
+            BindSessions();
+        }
+
+        protected void gvSessions_RowCommand(object sender, GridViewCommandEventArgs e)
+        {
+            if (e.CommandName != "ViewMessages")
+            {
+                return;
+            }
+
+            int sessionId = Convert.ToInt32(e.CommandArgument);
+            BindMessages(sessionId);
+            chatBLL.MarkRead(sessionId);
+            BindSessions();
+        }
+
+        private void BindMessages(int sessionId)
+        {
+            CurrentSessionId = sessionId;
+            gvMessages.DataSource = chatBLL.GetMessages(sessionId);
+            gvMessages.DataBind();
+            pnlMessages.Visible = true;
+        }
+
+        protected void gvMessages_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvMessages.PageIndex = e.NewPageIndex;
+            if (CurrentSessionId > 0)
+            {
+                BindMessages(CurrentSessionId);
+            }
+        }
+    }
+}
+<$ } $>

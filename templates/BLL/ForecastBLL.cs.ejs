@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    /// <summary>
+    /// 销量预测业务逻辑：计算预测结果并生成补货建议。
+    /// </summary>
+    public class ForecastBLL
+    {
+        private readonly ForecastDAL dal = new ForecastDAL();
+
+        /// <summary>
+        /// 为后台生成预测结果列表。
+        /// </summary>
+        public List<ForecastResult> GenerateForecasts(int historyDays = 30, int leadTimeDays = 3, double serviceLevel = 0.95, int? merchantId = null)
+        {
+            DataTable sales = dal.GetAllDailySales(historyDays, merchantId);
+            var results = new List<ForecastResult>();
+            var handled = new HashSet<int>();
+
+            foreach (DataRow row in sales.Rows)
+            {
+                int productId = Convert.ToInt32(row["ProductId"]);
+                if (handled.Contains(productId)) continue;
+                handled.Add(productId);
+
+                string productName = row["ProductName"].ToString();
+                int currentStock = Convert.ToInt32(row["Stock"]);
+                var dailySales = new List<double>();
+
+                foreach (DataRow r in sales.Rows)
+                {
+                    if (Convert.ToInt32(r["ProductId"]) == productId)
+                    {
+                        dailySales.Add(Convert.ToDouble(r["TotalQuantity"]));
+                    }
+                }
+
+                double avgDaily = dal.SimpleMovingAverage(dailySales, Math.Min(7, dailySales.Count));
+                double smoothed = dal.ExponentialSmoothing(dailySales, 0.3);
+                if (smoothed < avgDaily * 0.3) smoothed = avgDaily;
+
+                int pred7 = (int)Math.Ceiling(smoothed * 7);
+                int pred30 = (int)Math.Ceiling(smoothed * 30);
+                int safety = dal.CalculateSafetyStock(dailySales, leadTimeDays, serviceLevel);
+                int reorder = (int)Math.Ceiling(smoothed * leadTimeDays) + safety;
+                int suggested = Math.Max(0, reorder - currentStock);
+                string status = currentStock <= safety ? "danger" : currentStock <= reorder ? "warning" : "ok";
+
+                results.Add(new ForecastResult
+                {
+                    ProductId = productId,
+                    ProductName = productName,
+                    CurrentStock = currentStock,
+                    AvgDailySales = Math.Round(avgDaily, 2),
+                    PredictedDailySales = Math.Round(smoothed, 2),
+                    PredictedNext7Days = pred7,
+                    PredictedNext30Days = pred30,
+                    SafetyStock = safety,
+                    ReorderPoint = reorder,
+                    SuggestedReplenishment = suggested,
+                    Status = status
+                });
+            }
+
+            return results;
+        }
+
+        /// <summary>
+        /// 获取预测结果数据表，供 GridView 直接绑定。
+        /// </summary>
+        public DataTable GetForecastDataTable(int historyDays = 30, int? merchantId = null)
+        {
+            var forecasts = GenerateForecasts(historyDays, 3, 0.95, merchantId);
+            DataTable dt = new DataTable();
+            dt.Columns.Add("ProductId", typeof(int));
+            dt.Columns.Add("ProductName", typeof(string));
+            dt.Columns.Add("CurrentStock", typeof(int));
+            dt.Columns.Add("AvgDailySales", typeof(double));
+            dt.Columns.Add("PredictedDailySales", typeof(double));
+            dt.Columns.Add("PredictedNext7Days", typeof(int));
+            dt.Columns.Add("PredictedNext30Days", typeof(int));
+            dt.Columns.Add("SafetyStock", typeof(int));
+            dt.Columns.Add("ReorderPoint", typeof(int));
+            dt.Columns.Add("SuggestedReplenishment", typeof(int));
+            dt.Columns.Add("Status", typeof(string));
+
+            foreach (var f in forecasts)
+            {
+                dt.Rows.Add(
+                    f.ProductId,
+                    f.ProductName,
+                    f.CurrentStock,
+                    f.AvgDailySales,
+                    f.PredictedDailySales,
+                    f.PredictedNext7Days,
+                    f.PredictedNext30Days,
+                    f.SafetyStock,
+                    f.ReorderPoint,
+                    f.SuggestedReplenishment,
+                    f.Status);
+            }
+
+            return dt;
+        }
+
+        /// <summary>
+        /// 获取单个商品的销量历史。
+        /// </summary>
+        public DataTable GetProductSalesHistory(int productId, int days = 30, int? merchantId = null)
+        {
+            return dal.GetDailySales(productId, days, merchantId);
+        }
+    }
+}

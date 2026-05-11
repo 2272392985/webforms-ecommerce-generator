@@ -1,0 +1,272 @@
+using System;
+using System.Data;
+using System.Web;
+using System.Web.UI;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class ProductDetail : Page
+    {
+        private readonly ProductBLL productBLL = new ProductBLL();
+        <$ if (config.modules.shoppingCart) { $>
+        private readonly CartBLL cartBLL = new CartBLL();
+        <$ } $>
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                BindProduct();
+            }
+        }
+
+        private void BindProduct()
+        {
+            int productId;
+            if (string.IsNullOrEmpty(Request.QueryString["id"]) || !int.TryParse(Request.QueryString["id"], out productId))
+            {
+                ShowNotFound();
+                return;
+            }
+
+            Product p = productBLL.GetProductById(productId);
+            if (p == null)
+            {
+                ShowNotFound();
+                return;
+            }
+
+            litName.Text = Server.HtmlEncode(p.ProductName);
+            litPrice.Text = p.Price.ToString("0.00");
+            litDesc.Text = Server.HtmlEncode(p.Description ?? "暂无描述");
+            litStock.Text = p.Stock.ToString();
+
+            BindProductImages(productId);
+            BindProductSkus(productId);
+
+            <$ if (config.modules.signalRChat) { $>
+            int supportUserId = p.MerchantId > 0 ? p.MerchantId : new ChatBLL().GetPrimarySupportUserId();
+            if (supportUserId > 0)
+            {
+                lnkChatEntry.NavigateUrl = string.Format("Chat.aspx?productId={0}&merchantId={1}", p.ProductId, supportUserId);
+                lnkChatEntry.Visible = true;
+            }
+            <$ } $>
+
+            <$ if (config.modules.browsingHistory) { $>
+            UserBLL userBLL = new UserBLL();
+            string sessionId = Request.Cookies["CartSessionId"] == null ? Session.SessionID : Request.Cookies["CartSessionId"].Value;
+            int? browseUserId = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            userBLL.AddBrowseHistory(browseUserId, sessionId, p.ProductId);
+            <$ } $>
+
+            <$ if (config.modules.favorites) { $>
+            if (Session["UserId"] != null)
+            {
+                int currentUserId = (int)Session["UserId"];
+                bool isFav = new UserBLL().IsFavorite(currentUserId, productId);
+                btnFavorite.Text = isFav ? "♥ 已收藏" : "收藏";
+                litFavMsg.Text = "";
+            }
+            <$ } $>
+
+            <$ if (config.modules.productReviews) { $>
+            BindReviews(p.ProductId);
+            <$ } $>
+        }
+
+        private void BindProductImages(int productId)
+        {
+            DataTable images = productBLL.GetProductImages(productId);
+            if (images != null && images.Rows.Count > 0)
+            {
+                imgProduct.ImageUrl = Convert.ToString(images.Rows[0]["ImageUrl"]);
+                imgProduct.Attributes["data-src"] = imgProduct.ImageUrl;
+                rptImages.DataSource = images;
+                rptImages.DataBind();
+            }
+            else
+            {
+                string fallback = "https://picsum.photos/seed/" + productId + "/600/500";
+                imgProduct.ImageUrl = fallback;
+                imgProduct.Attributes["data-src"] = fallback;
+                rptImages.Visible = false;
+            }
+        }
+
+        private void BindProductSkus(int productId)
+        {
+            DataTable dtSkus = productBLL.GetProductSkus(productId);
+            if (dtSkus == null || dtSkus.Rows.Count == 0) return;
+
+            if (!dtSkus.Columns.Contains("SkuPriceText"))
+            {
+                dtSkus.Columns.Add("SkuPriceText", typeof(string));
+            }
+            if (!dtSkus.Columns.Contains("SkuStockText"))
+            {
+                dtSkus.Columns.Add("SkuStockText", typeof(string));
+            }
+            foreach (DataRow row in dtSkus.Rows)
+            {
+                row["SkuPriceText"] = Convert.ToDecimal(row["Price"]).ToString("0.00");
+                row["SkuStockText"] = Convert.ToInt32(row["Stock"]).ToString();
+            }
+
+            pnlSkus.Visible = true;
+            hfSelectedSkuId.Value = Convert.ToString(dtSkus.Rows[0]["SkuId"]);
+            litSelectedSkuName.Text = Server.HtmlEncode(Convert.ToString(dtSkus.Rows[0]["SkuName"]));
+            litSelectedSkuPrice.Text = Convert.ToDecimal(dtSkus.Rows[0]["Price"]).ToString("0.00");
+            litSelectedSkuStock.Text = Convert.ToInt32(dtSkus.Rows[0]["Stock"]).ToString();
+            rptSkus.DataSource = dtSkus;
+            rptSkus.DataBind();
+        }
+
+        private void ShowNotFound()
+        {
+            pnlDetail.Visible = false;
+            pnlError.Visible = true;
+        }
+
+        private bool TryGetQuantity(out int quantity)
+        {
+            return int.TryParse(txtQty.Text.Trim(), out quantity) && quantity > 0 && quantity <= 999;
+        }
+
+        <$ if (config.modules.shoppingCart) { $>
+        protected void btnAddCart_Click(object sender, EventArgs e)
+        {
+            int productId;
+            int qty;
+            if (!int.TryParse(Request.QueryString["id"], out productId) || !TryGetQuantity(out qty))
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "qty", "alert('请输入有效数量');", true);
+                return;
+            }
+            
+            int? skuId = null;
+            if (pnlSkus.Visible && !string.IsNullOrEmpty(hfSelectedSkuId.Value))
+            {
+                skuId = int.Parse(hfSelectedSkuId.Value);
+            }
+
+            string sessionId;
+            if (Request.Cookies["CartSessionId"] != null)
+            {
+                sessionId = Request.Cookies["CartSessionId"].Value;
+            }
+            else
+            {
+                sessionId = Guid.NewGuid().ToString("N");
+                HttpCookie cookie = new HttpCookie("CartSessionId", sessionId);
+                cookie.Expires = DateTime.Now.AddDays(30);
+                cookie.HttpOnly = true;
+                Response.Cookies.Add(cookie);
+            }
+
+            int? userId = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            CartItem item = new CartItem
+            {
+                ProductId = productId,
+                SkuId = skuId,
+                Quantity = qty,
+                SessionId = sessionId,
+                UserId = userId
+            };
+
+            if (cartBLL.AddToCart(item))
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "cart", "alert('成功加入购物车！'); window.location.href='Cart.aspx';", true);
+            }
+            else
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "cartFail", "alert('加入购物车失败！');", true);
+            }
+        }
+        <$ } $>
+
+        <$ if (!config.modules.shoppingCart) { $>
+        protected void btnBuy_Click(object sender, EventArgs e)
+        {
+            int productId;
+            int qty;
+            if (!int.TryParse(Request.QueryString["id"], out productId) || !TryGetQuantity(out qty))
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "qty", "alert('请输入有效数量');", true);
+                return;
+            }
+
+            string skuPart = string.Empty;
+            if (pnlSkus.Visible && !string.IsNullOrEmpty(hfSelectedSkuId.Value))
+            {
+                skuPart = "&skuId=" + Server.UrlEncode(hfSelectedSkuId.Value);
+            }
+            Response.Redirect(string.Format("Checkout.aspx?productId={0}&qty={1}{2}", productId, qty, skuPart));
+        }
+        <$ } $>
+
+        <$ if (config.modules.favorites) { $>
+        protected void btnFavorite_Click(object sender, EventArgs e)
+        {
+            if (Session["UserId"] == null)
+            {
+                Response.Redirect("Login.aspx?ReturnUrl=" + Server.UrlEncode(Request.RawUrl));
+                return;
+            }
+
+            int productId = int.Parse(Request.QueryString["id"]);
+            int userId = Convert.ToInt32(Session["UserId"]);
+
+            UserBLL userBLL = new UserBLL();
+            bool isFavorite = userBLL.IsFavorite(userId, productId);
+            bool success = isFavorite ? userBLL.RemoveFavorite(userId, productId) : userBLL.AddFavorite(userId, productId);
+            if (success)
+            {
+                btnFavorite.Text = isFavorite ? "收藏" : "♥ 已收藏";
+                ScriptManager.RegisterStartupScript(this, GetType(), "fav", "alert('" + (isFavorite ? "已取消收藏！" : "收藏成功！") + "');", true);
+            }
+            else
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "favFail", "alert('收藏操作失败，请稍后重试。');", true);
+            }
+        }
+        <$ } $>
+
+        <$ if (config.modules.productReviews) { $>
+        private void BindReviews(int productId)
+        {
+            gvReviews.DataSource = productBLL.GetProductReviews(productId);
+            gvReviews.DataBind();
+            decimal? avg = productBLL.GetAverageRating(productId);
+            litAvgRating.Text = avg.HasValue ? avg.Value.ToString("0.0") : "暂无";
+        }
+
+        protected void btnSubmitReview_Click(object sender, EventArgs e)
+        {
+            if (Session["UserId"] == null)
+            {
+                Response.Redirect("Login.aspx?ReturnUrl=" + Server.UrlEncode(Request.RawUrl));
+                return;
+            }
+
+            int productId = int.Parse(Request.QueryString["id"]);
+            int userId = Convert.ToInt32(Session["UserId"]);
+            if (!productBLL.HasPurchased(userId, productId))
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "reviewDenied", "alert('只有已购用户才能评价该商品');", true);
+                return;
+            }
+
+            int rating = int.Parse(ddlRating.SelectedValue);
+            string comment = txtReview.Text.Trim();
+            productBLL.AddReview(productId, userId, rating, comment);
+
+            txtReview.Text = string.Empty;
+            BindReviews(productId);
+            ScriptManager.RegisterStartupScript(this, GetType(), "reviewOk", "alert('评价成功！');", true);
+        }
+        <$ } $>
+    }
+}

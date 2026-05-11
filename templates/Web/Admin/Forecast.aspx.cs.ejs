@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Forecast : Page
+    {
+        private readonly ForecastBLL forecastBLL = new ForecastBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireBackOffice(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindForecast();
+                BindCharts();
+            }
+        }
+
+        private void BindForecast()
+        {
+            int? merchantId = GetMerchantScope();
+            DataTable dt = forecastBLL.GetForecastDataTable(30, merchantId);
+            string keyword = txtSearch.Text.Trim().Replace("'", "''");
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                DataView view = dt.DefaultView;
+                view.RowFilter = string.Format("ProductName LIKE '%{0}%' OR Status LIKE '%{0}%'", keyword);
+                gvForecast.DataSource = view;
+            }
+            else
+            {
+                gvForecast.DataSource = dt;
+            }
+
+            gvForecast.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvForecast.PageIndex = 0;
+            BindForecast();
+            BindCharts();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvForecast.PageIndex = 0;
+            BindForecast();
+            BindCharts();
+        }
+
+        protected void gvForecast_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvForecast.PageIndex = e.NewPageIndex;
+            BindForecast();
+        }
+
+        private void BindCharts()
+        {
+            int? merchantId = GetMerchantScope();
+            List<ForecastResult> forecasts = forecastBLL.GenerateForecasts(30, 3, 0.95, merchantId);
+            string keyword = txtSearch.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                forecasts = forecasts.Where(f =>
+                    (!string.IsNullOrEmpty(f.ProductName) && f.ProductName.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(f.Status) && f.Status.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            }
+
+            var labels = new StringBuilder();
+            var data7 = new StringBuilder();
+            var stockData = new StringBuilder();
+            int dangerCount = 0, warnCount = 0, okCount = 0;
+
+            foreach (var f in forecasts)
+            {
+                labels.AppendFormat("'{0}',", f.ProductName.Length > 8 ? f.ProductName.Substring(0, 7) + ".." : f.ProductName);
+                data7.AppendFormat("{0},", f.PredictedNext7Days);
+                stockData.AppendFormat("{0},", f.CurrentStock);
+
+                if (f.Status == "danger") dangerCount++;
+                else if (f.Status == "warning") warnCount++;
+                else okCount++;
+            }
+
+            if (labels.Length > 0)
+            {
+                labels.Length--;
+                data7.Length--;
+                stockData.Length--;
+            }
+
+            litChartLabels.Text = labels.ToString();
+            litChart7DayData.Text = data7.ToString();
+            litChartStockData.Text = stockData.ToString();
+            litPieLabels.Text = "'危险','预警','正常'";
+            litPieData.Text = string.Format("{0},{1},{2}", dangerCount, warnCount, okCount);
+        }
+
+        protected void btnViewDetail_Click(object sender, EventArgs e)
+        {
+            var btn = (LinkButton)sender;
+            int productId = Convert.ToInt32(btn.CommandArgument);
+
+            DataTable dt = forecastBLL.GetProductSalesHistory(productId, 30, GetMerchantScope());
+            if (dt.Rows.Count == 0)
+            {
+                litDetailTitle.Text = "暂无销售数据";
+                pnlDetail.Visible = true;
+                return;
+            }
+
+            litDetailTitle.Text = dt.Rows[0]["ProductName"].ToString();
+            hfDetailProductId.Value = productId.ToString();
+            pnlDetail.Visible = true;
+
+            var dates = new StringBuilder();
+            var quantities = new StringBuilder();
+            foreach (DataRow row in dt.Rows)
+            {
+                dates.AppendFormat("'{0}',", Convert.ToDateTime(row["SaleDate"]).ToString("MM-dd"));
+                quantities.AppendFormat("{0},", Convert.ToInt32(row["TotalQuantity"]));
+            }
+
+            if (dates.Length > 0)
+            {
+                dates.Length--;
+                quantities.Length--;
+            }
+
+            string script = string.Format(
+                @"var ctxD = document.getElementById('chartDetail');
+                  if(ctxD){{
+                    if(window._detailChart) window._detailChart.destroy();
+                    window._detailChart = new Chart(ctxD, {{
+                      type:'line',
+                      data:{{
+                        labels:[{0}],
+                        datasets:[{{label:'日销量',data:[{1}],borderColor:'#8B5CF6',backgroundColor:'rgba(139,92,246,0.1)',fill:true}}]
+                      }},
+                      options:{{responsive:true,maintainAspectRatio:false}}
+                    }});
+                  }}",
+                dates.ToString(),
+                quantities.ToString());
+
+            ScriptManager.RegisterStartupScript(this, GetType(), "detailChart", script, true);
+        }
+
+        private int? GetMerchantScope()
+        {
+            return Session["Role"] != null && Session["Role"].ToString() == "Merchant"
+                ? Convert.ToInt32(Session["UserId"])
+                : (int?)null;
+        }
+    }
+}

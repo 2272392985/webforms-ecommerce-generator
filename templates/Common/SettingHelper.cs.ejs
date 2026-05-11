@@ -1,0 +1,33 @@
+using System;
+using <$= projectName $>.DAL;
+
+namespace <$= projectName $>.Common
+{
+    /// <summary>
+    /// 站点设置辅助类，从 SiteSettings 表读取全局配置。
+    /// </summary>
+    public static class SettingHelper
+    {
+        public static string Get(string key, string defaultVal = "")
+        {
+            try
+            {
+                string sql = "SELECT SettingValue FROM SiteSettings WHERE SettingKey = @Key AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+                object val = SqlHelper.ExecuteScalar(sql, new System.Data.SqlClient.SqlParameter("@Key", key));
+<$ } else { $>
+                object val = SqlHelper.ExecuteScalar(sql, new MySql.Data.MySqlClient.MySqlParameter("@Key", key));
+<$ } $>
+                if (val != null && val != DBNull.Value) return val.ToString();
+                return defaultVal;
+            }
+            catch { return defaultVal; }
+        }
+
+        public static int GetInt(string key, int defaultVal = 0)
+        {
+            int result;
+            return int.TryParse(Get(key, defaultVal.ToString()), out result) ? result : defaultVal;
+        }
+    }
+}

@@ -1,0 +1,538 @@
+using System;
+using System.Collections.Generic;
+using System.Configuration;
+using System.Data;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+
+namespace <$= projectName $>.DAL
+{
+    /// <summary>
+    /// 数据库启动引导器：首次访问时自动检查库表，并在需要时补齐测试数据。
+    /// </summary>
+    public static class DatabaseBootstrapper
+    {
+        private static readonly object SyncRoot = new object();
+        private static readonly string ConnectionString = ConfigurationManager.ConnectionStrings["DefaultConnection"].ConnectionString;
+        private static bool isInitialized;
+
+        private static string ScriptPath
+        {
+            get
+            {
+                return Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "App_Data",
+                    "<$= config.database === 'mysql' ? 'schema_mysql.sql' : 'schema_sqlserver.sql' $>");
+            }
+        }
+
+        /// <summary>
+        /// 确保数据库结构和基础测试数据均已准备完成。
+        /// </summary>
+        public static void EnsureDatabase()
+        {
+            if (isInitialized)
+            {
+                return;
+            }
+
+            lock (SyncRoot)
+            {
+                if (isInitialized)
+                {
+                    return;
+                }
+
+                try
+                {
+                    if (!IsSchemaReady())
+                    {
+                        ExecuteScriptFromFile();
+                    }
+
+                    if (!IsSchemaReady())
+                    {
+                        throw new InvalidOperationException("数据库初始化未完成，核心业务表仍然缺失。");
+                    }
+
+                    EnsureSeedData();
+                    isInitialized = true;
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException("数据库尚未初始化，或自动初始化失败。请检查数据库连接、当前账号权限，或手动执行 Database 文件夹中的建表脚本。", ex);
+                }
+            }
+        }
+
+        private static void ExecuteScriptFromFile()
+        {
+            if (!File.Exists(ScriptPath))
+            {
+                throw new FileNotFoundException("未找到自动初始化脚本。", ScriptPath);
+            }
+
+            string script = File.ReadAllText(ScriptPath, Encoding.UTF8);
+            if (string.IsNullOrWhiteSpace(script))
+            {
+                throw new InvalidOperationException("自动初始化脚本内容为空。");
+            }
+
+            ExecuteInitializationScript(script);
+        }
+
+        private static string[] GetExpectedTables()
+        {
+            List<string> tables = new List<string>
+            {
+                "Users",
+                "Categories",
+                "Products",
+                "ProductSkus",
+                "ProductImages",
+                "Orders",
+                "OrderItems",
+                "UserAddresses",
+                "OrderAddress",
+                "SiteSettings",
+                "SalesHistory",
+                "StockLog",
+                "OrderStatusLog"
+            };
+
+<$ if (config.modules.shoppingCart) { $>
+            tables.Add("CartItems");
+<$ } $>
+<$ if (config.userSystem === 'three-types') { $>
+            tables.Add("MerchantApplications");
+<$ } $>
+<$ if (config.modules.homeCarousel) { $>
+            tables.Add("Slides");
+<$ } $>
+<$ if (config.modules.floorModules) { $>
+            tables.Add("FeaturedProducts");
+<$ } $>
+<$ if (config.modules.productReviews) { $>
+            tables.Add("ProductReviews");
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+            tables.Add("ChatSessions");
+            tables.Add("ChatMessages");
+<$ } $>
+<$ if (config.modules.coupons) { $>
+            tables.Add("Coupons");
+            tables.Add("UserCoupons");
+            tables.Add("OrderCoupons");
+<$ } $>
+<$ if (config.modules.emailNotification) { $>
+            tables.Add("EmailTemplates");
+            tables.Add("EmailLogs");
+<$ } $>
+<$ if (config.modules.favorites) { $>
+            tables.Add("UserFavorites");
+<$ } $>
+<$ if (config.modules.notificationCenter) { $>
+            tables.Add("Notifications");
+<$ } $>
+<$ if (config.modules.recycleBin) { $>
+            tables.Add("RecycleBin");
+<$ } $>
+<$ if (config.modules.browsingHistory) { $>
+            tables.Add("BrowseHistory");
+<$ } $>
+
+            return tables.ToArray();
+        }
+
+        private static void EnsureSeedData()
+        {
+            if (!NeedsSeedData())
+            {
+                return;
+            }
+
+            ExecuteScriptFromFile();
+        }
+
+<$ if (config.database === 'sqlserver') { $>
+        private static bool IsSchemaReady()
+        {
+            string[] expectedTables = GetExpectedTables();
+            SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(ConnectionString);
+            string databaseName = builder.InitialCatalog;
+            if (string.IsNullOrWhiteSpace(databaseName))
+            {
+                return false;
+            }
+
+            SqlConnectionStringBuilder masterBuilder = new SqlConnectionStringBuilder(ConnectionString)
+            {
+                InitialCatalog = "master"
+            };
+
+            using (SqlConnection masterConnection = new SqlConnection(masterBuilder.ConnectionString))
+            {
+                masterConnection.Open();
+                using (SqlCommand databaseCommand = new SqlCommand(
+                    "SELECT COUNT(1) FROM sys.databases WHERE name = @DatabaseName",
+                    masterConnection))
+                {
+                    databaseCommand.Parameters.AddWithValue("@DatabaseName", databaseName);
+                    if (Convert.ToInt32(databaseCommand.ExecuteScalar()) <= 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            using (SqlConnection appConnection = new SqlConnection(ConnectionString))
+            {
+                appConnection.Open();
+                string sql = "SELECT name FROM sys.objects WHERE type = N'U' AND name IN (" +
+                    string.Join(",", expectedTables.Select((_, index) => "@Table" + index)) + ")";
+
+                using (SqlCommand tableCommand = new SqlCommand(sql, appConnection))
+                {
+                    for (int i = 0; i < expectedTables.Length; i++)
+                    {
+                        tableCommand.Parameters.AddWithValue("@Table" + i, expectedTables[i]);
+                    }
+
+                    HashSet<string> existingTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using (SqlDataReader reader = tableCommand.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            existingTables.Add(Convert.ToString(reader["name"]));
+                        }
+                    }
+
+                    return expectedTables.All(existingTables.Contains);
+                }
+            }
+        }
+
+        private static bool NeedsSeedData()
+        {
+            using (SqlConnection connection = new SqlConnection(ConnectionString))
+            {
+                connection.Open();
+
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM Users WHERE ISNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM Orders WHERE ISNULL(IsDeleted, 0) = 0") < 10)
+                {
+                    return true;
+                }
+
+<$ if (config.modules.floorModules) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM FeaturedProducts WHERE ISNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.modules.productReviews) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM ProductReviews WHERE ISNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM ChatSessions WHERE ISNULL(IsDeleted, 0) = 0") < 4)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.modules.notificationCenter) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM Notifications WHERE ISNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.userSystem === 'three-types') { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM MerchantApplications WHERE ISNULL(IsDeleted, 0) = 0") < 3)
+                {
+                    return true;
+                }
+<$ } $>
+
+                return false;
+            }
+        }
+
+        private static void ExecuteInitializationScript(string script)
+        {
+            SqlConnectionStringBuilder masterBuilder = new SqlConnectionStringBuilder(ConnectionString)
+            {
+                InitialCatalog = "master"
+            };
+
+            string[] batches = Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            using (SqlConnection connection = new SqlConnection(masterBuilder.ConnectionString))
+            {
+                connection.Open();
+                foreach (string batch in batches)
+                {
+                    foreach (string statement in SplitSqlStatements(batch))
+                    {
+                        string sql = statement.Trim();
+                        if (string.IsNullOrWhiteSpace(sql))
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            using (SqlCommand command = new SqlCommand(sql, connection))
+                            {
+                                command.CommandType = CommandType.Text;
+                                command.CommandTimeout = 120;
+                                command.ExecuteNonQuery();
+                            }
+                        }
+                        catch (SqlException ex)
+                        {
+                            if (!IsIgnorableSqlServerException(ex))
+                            {
+                                throw;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private static bool IsIgnorableSqlServerException(SqlException ex)
+        {
+            foreach (SqlError error in ex.Errors)
+            {
+                if (error.Number != 1801 && error.Number != 2714 && error.Number != 2601 && error.Number != 2627)
+                {
+                    return false;
+                }
+            }
+
+            return ex.Errors.Count > 0;
+        }
+
+        private static int ExecuteCount(SqlConnection connection, string sql)
+        {
+            using (SqlCommand command = new SqlCommand(sql, connection))
+            {
+                command.CommandType = CommandType.Text;
+                command.CommandTimeout = 120;
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+<$ } else { $>
+        private static bool IsSchemaReady()
+        {
+            string[] expectedTables = GetExpectedTables();
+            MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder(ConnectionString);
+            string databaseName = builder.Database;
+            if (string.IsNullOrWhiteSpace(databaseName))
+            {
+                return false;
+            }
+
+            MySqlConnectionStringBuilder serverBuilder = new MySqlConnectionStringBuilder(ConnectionString)
+            {
+                Database = string.Empty
+            };
+
+            using (MySqlConnection serverConnection = new MySqlConnection(serverBuilder.ConnectionString))
+            {
+                serverConnection.Open();
+
+                using (MySqlCommand databaseCommand = new MySqlCommand(
+                    "SELECT COUNT(1) FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = @DatabaseName",
+                    serverConnection))
+                {
+                    databaseCommand.Parameters.AddWithValue("@DatabaseName", databaseName);
+                    if (Convert.ToInt32(databaseCommand.ExecuteScalar()) <= 0)
+                    {
+                        return false;
+                    }
+                }
+
+                string sql = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = @DatabaseName AND TABLE_NAME IN (" +
+                    string.Join(",", expectedTables.Select((_, index) => "@Table" + index)) + ")";
+
+                using (MySqlCommand tableCommand = new MySqlCommand(sql, serverConnection))
+                {
+                    tableCommand.Parameters.AddWithValue("@DatabaseName", databaseName);
+                    for (int i = 0; i < expectedTables.Length; i++)
+                    {
+                        tableCommand.Parameters.AddWithValue("@Table" + i, expectedTables[i]);
+                    }
+
+                    HashSet<string> existingTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using (MySqlDataReader reader = tableCommand.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            existingTables.Add(Convert.ToString(reader["TABLE_NAME"]));
+                        }
+                    }
+
+                    return expectedTables.All(existingTables.Contains);
+                }
+            }
+        }
+
+        private static bool NeedsSeedData()
+        {
+            using (MySqlConnection connection = new MySqlConnection(ConnectionString))
+            {
+                connection.Open();
+
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM Users WHERE IFNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM Orders WHERE IFNULL(IsDeleted, 0) = 0") < 10)
+                {
+                    return true;
+                }
+
+<$ if (config.modules.floorModules) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM FeaturedProducts WHERE IFNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.modules.productReviews) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM ProductReviews WHERE IFNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM ChatSessions WHERE IFNULL(IsDeleted, 0) = 0") < 4)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.modules.notificationCenter) { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM Notifications WHERE IFNULL(IsDeleted, 0) = 0") < 6)
+                {
+                    return true;
+                }
+<$ } $>
+<$ if (config.userSystem === 'three-types') { $>
+                if (ExecuteCount(connection, "SELECT COUNT(1) FROM MerchantApplications WHERE IFNULL(IsDeleted, 0) = 0") < 3)
+                {
+                    return true;
+                }
+<$ } $>
+
+                return false;
+            }
+        }
+
+        private static void ExecuteInitializationScript(string script)
+        {
+            MySqlConnectionStringBuilder serverBuilder = new MySqlConnectionStringBuilder(ConnectionString)
+            {
+                Database = string.Empty
+            };
+
+            using (MySqlConnection connection = new MySqlConnection(serverBuilder.ConnectionString))
+            {
+                connection.Open();
+                foreach (string statement in SplitSqlStatements(script))
+                {
+                    string sql = statement.Trim();
+                    if (string.IsNullOrWhiteSpace(sql))
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        using (MySqlCommand command = new MySqlCommand(sql, connection))
+                        {
+                            command.CommandType = CommandType.Text;
+                            command.CommandTimeout = 120;
+                            command.ExecuteNonQuery();
+                        }
+                    }
+                    catch (MySqlException ex)
+                    {
+                        if (!IsIgnorableMySqlException(ex))
+                        {
+                            throw;
+                        }
+                    }
+                }
+            }
+        }
+
+        private static bool IsIgnorableMySqlException(MySqlException ex)
+        {
+            return ex.Number == 1007 || ex.Number == 1050 || ex.Number == 1062;
+        }
+
+        private static int ExecuteCount(MySqlConnection connection, string sql)
+        {
+            using (MySqlCommand command = new MySqlCommand(sql, connection))
+            {
+                command.CommandType = CommandType.Text;
+                command.CommandTimeout = 120;
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+<$ } $>
+
+        private static IEnumerable<string> SplitSqlStatements(string script)
+        {
+            List<string> statements = new List<string>();
+            StringBuilder current = new StringBuilder();
+            bool inSingleQuote = false;
+            bool inDoubleQuote = false;
+
+            for (int i = 0; i < script.Length; i++)
+            {
+                char ch = script[i];
+                char prev = i > 0 ? script[i - 1] : '\0';
+
+                if (ch == '\'' && prev != '\\' && !inDoubleQuote)
+                {
+                    inSingleQuote = !inSingleQuote;
+                }
+                else if (ch == '"' && prev != '\\' && !inSingleQuote)
+                {
+                    inDoubleQuote = !inDoubleQuote;
+                }
+
+                if (ch == ';' && !inSingleQuote && !inDoubleQuote)
+                {
+                    statements.Add(current.ToString());
+                    current.Clear();
+                    continue;
+                }
+
+                current.Append(ch);
+            }
+
+            if (current.Length > 0)
+            {
+                statements.Add(current.ToString());
+            }
+
+            return statements;
+        }
+    }
+}

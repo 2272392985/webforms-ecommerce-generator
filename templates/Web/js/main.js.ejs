@@ -1,0 +1,60 @@
+(function () {
+    function byId(id) {
+        return document.getElementById(id);
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        var lazyImages = document.querySelectorAll("img[data-src]");
+        if ("IntersectionObserver" in window) {
+            var observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        var img = entry.target;
+                        img.src = img.getAttribute("data-src");
+                        img.removeAttribute("data-src");
+                        observer.unobserve(img);
+                    }
+                });
+            });
+            lazyImages.forEach(function (img) { observer.observe(img); });
+        } else {
+            lazyImages.forEach(function (img) { img.src = img.getAttribute("data-src"); });
+        }
+
+        document.querySelectorAll("[data-confirm]").forEach(function (button) {
+            button.addEventListener("click", function (event) {
+                if (!window.confirm(button.getAttribute("data-confirm"))) {
+                    event.preventDefault();
+                }
+            });
+        });
+    });
+
+    // Chat badge - listen for SignalR unread count updates
+    window.updateChatBadge = function(count) {
+        var badge = document.getElementById('chatBadge');
+        if (badge) {
+            if (count > 0) {
+                badge.style.display = 'inline';
+                badge.textContent = count > 99 ? '99+' : count;
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+    };
+
+    window.StoreUi = {
+        showMessage: function (text) {
+            var box = byId("store-toast");
+            if (!box) {
+                box = document.createElement("div");
+                box.id = "store-toast";
+                box.className = "store-toast";
+                document.body.appendChild(box);
+            }
+            box.innerText = text;
+            box.classList.add("visible");
+            window.setTimeout(function () { box.classList.remove("visible"); }, 2400);
+        }
+    };
+}());

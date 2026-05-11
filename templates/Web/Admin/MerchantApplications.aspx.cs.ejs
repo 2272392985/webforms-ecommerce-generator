@@ -1,0 +1,84 @@
+<$ if (config.userSystem === 'three-types') { $>
+using System;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class MerchantApplications : Page
+    {
+        private readonly UserBLL userBLL = new UserBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private void BindGrid()
+        {
+            DataTable data = userBLL.GetMerchantApplications();
+            string keyword = txtSearch.Text.Trim().Replace("'", "''");
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                DataView view = data.DefaultView;
+                view.RowFilter = string.Format(
+                    "Convert(ApplicationId, 'System.String') LIKE '%{0}%' OR Username LIKE '%{0}%' OR StoreName LIKE '%{0}%' OR ContactName LIKE '%{0}%' OR ContactPhone LIKE '%{0}%' OR Status LIKE '%{0}%'",
+                    keyword);
+                gvApplications.DataSource = view;
+            }
+            else
+            {
+                gvApplications.DataSource = data;
+            }
+
+            gvApplications.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvApplications.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvApplications.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void gvApplications_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvApplications.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvApplications_RowCommand(object sender, GridViewCommandEventArgs e)
+        {
+            int applicationId = Convert.ToInt32(e.CommandArgument);
+            if (e.CommandName == "Approve")
+            {
+                Review(applicationId, "Approved");
+            }
+            else if (e.CommandName == "Reject")
+            {
+                Review(applicationId, "Rejected");
+            }
+        }
+
+        private void Review(int applicationId, string status)
+        {
+            userBLL.ReviewMerchantApplication(applicationId, status);
+            BindGrid();
+        }
+    }
+}
+<$ } $>

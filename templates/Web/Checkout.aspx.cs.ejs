@@ -1,0 +1,386 @@
+using System;
+<$ if (config.modules.emailNotification) { $>
+using System.Collections.Generic;
+<$ } $>
+using System.Data;
+using System.Web;
+using System.Web.UI;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Checkout : Page
+    {
+<$ if (config.modules.shoppingCart) { $>
+        private CartBLL cartBLL = new CartBLL();
+<$ } $>
+        private OrderBLL orderBLL = new OrderBLL();
+
+        private decimal SubTotal
+        {
+            get { return ViewState["SubTotal"] != null ? (decimal)ViewState["SubTotal"] : 0m; }
+            set { ViewState["SubTotal"] = value; }
+        }
+
+        private int AvailablePoints
+        {
+            get { return ViewState["AvailablePoints"] != null ? (int)ViewState["AvailablePoints"] : 0; }
+            set { ViewState["AvailablePoints"] = value; }
+        }
+
+        private decimal AvailableBalance
+        {
+            get { return ViewState["AvailableBalance"] != null ? (decimal)ViewState["AvailableBalance"] : 0m; }
+            set { ViewState["AvailableBalance"] = value; }
+        }
+
+        private int UsedPoints
+        {
+            get { return ViewState["UsedPoints"] != null ? (int)ViewState["UsedPoints"] : 0; }
+            set { ViewState["UsedPoints"] = value; }
+        }
+
+        private decimal UsedBalance
+        {
+            get { return ViewState["UsedBalance"] != null ? (decimal)ViewState["UsedBalance"] : 0m; }
+            set { ViewState["UsedBalance"] = value; }
+        }
+
+        private decimal MemberDiscountRate
+        {
+            get { return ViewState["MemberDiscountRate"] != null ? (decimal)ViewState["MemberDiscountRate"] : 1m; }
+            set { ViewState["MemberDiscountRate"] = value; }
+        }
+
+        private decimal MemberDiscountAmount
+        {
+            get { return ViewState["MemberDiscountAmount"] != null ? (decimal)ViewState["MemberDiscountAmount"] : 0m; }
+            set { ViewState["MemberDiscountAmount"] = value; }
+        }
+
+        private int? CouponId
+        {
+            get { return ViewState["CouponId"] == null ? (int?)null : (int)ViewState["CouponId"]; }
+            set { ViewState["CouponId"] = value; }
+        }
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (Session["UserId"] == null)
+            {
+                Response.Redirect("Login.aspx?ReturnUrl=Checkout.aspx");
+            }
+
+            if (!IsPostBack)
+            {
+                BindCheckoutData();
+            }
+        }
+
+        private void BindCheckoutData()
+        {
+<$ if (config.modules.shoppingCart) { $>
+            string sessionId = string.Empty;
+            if (Request.Cookies["CartSessionId"] != null)
+            {
+                sessionId = Request.Cookies["CartSessionId"].Value;
+            }
+            int userId = (int)Session["UserId"];
+
+            DataTable dt = cartBLL.GetCartItems(sessionId, userId);
+            if (dt.Rows.Count == 0)
+            {
+                Response.Redirect("Cart.aspx");
+            }
+
+            UserBLL userBLL = new UserBLL();
+            User u = userBLL.GetUserByUsername(User.Identity.Name);
+            if (u != null)
+            {
+                AvailablePoints = u.Points;
+                litAvailablePoints.Text = u.Points.ToString();
+                AvailableBalance = u.Balance;
+                litAvailableBalance.Text = u.Balance.ToString("0.00");
+                MemberDiscountRate = u.DiscountRate;
+                if (u.DiscountRate < 1m)
+                {
+                    memberDiscountBox.Visible = true;
+                    litDiscountRate.Text = u.DiscountRate.ToString("0.0000");
+                    litDiscountRateDesc.Text = string.Format("{0}折", (u.DiscountRate * 10).ToString("0.0"));
+                }
+            }
+
+            decimal total = 0;
+            foreach (DataRow row in dt.Rows)
+            {
+                if (Convert.ToInt32(row["Quantity"]) > Convert.ToInt32(row["Stock"]))
+                {
+                    ScriptManager.RegisterStartupScript(this, GetType(), "stock", "alert('购物车中存在库存不足的商品，请调整数量后再结算'); window.location.href='Cart.aspx';", true);
+                    return;
+                }
+                total += Convert.ToDecimal(row["Price"]) * Convert.ToInt32(row["Quantity"]);
+            }
+<$ } else { $>
+            int productId;
+            int quantity;
+            if (!int.TryParse(Request.QueryString["productId"], out productId) || !int.TryParse(Request.QueryString["qty"], out quantity) || quantity <= 0)
+            {
+                Response.Redirect("ProductList.aspx");
+                return;
+            }
+
+            int skuIdValue;
+            int? skuId = int.TryParse(Request.QueryString["skuId"], out skuIdValue) ? (int?)skuIdValue : null;
+            ProductBLL productBLL = new ProductBLL();
+            Product product = productBLL.GetProductById(productId);
+            if (product == null)
+            {
+                Response.Redirect("ProductList.aspx");
+                return;
+            }
+
+            decimal unitPrice = product.Price;
+            int availableStock = product.Stock;
+            if (skuId.HasValue)
+            {
+                DataTable skus = productBLL.GetProductSkus(productId);
+                DataRow matchedSku = null;
+                foreach (DataRow skuRow in skus.Rows)
+                {
+                    if (Convert.ToInt32(skuRow["SkuId"]) == skuId.Value)
+                    {
+                        matchedSku = skuRow;
+                        break;
+                    }
+                }
+                if (matchedSku == null)
+                {
+                    Response.Redirect("ProductDetail.aspx?id=" + productId);
+                    return;
+                }
+                unitPrice = Convert.ToDecimal(matchedSku["Price"]);
+                availableStock = Convert.ToInt32(matchedSku["Stock"]);
+            }
+
+            if (quantity > availableStock)
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "stock", "alert('库存不足，请调整购买数量'); window.location.href='ProductDetail.aspx?id=" + productId + "';", true);
+                return;
+            }
+
+            ViewState["DirectProductId"] = productId;
+            ViewState["DirectSkuId"] = skuId;
+            ViewState["DirectQuantity"] = quantity;
+
+            UserBLL userBLL = new UserBLL();
+            User u = userBLL.GetUserByUsername(User.Identity.Name);
+            if (u != null)
+            {
+                AvailablePoints = u.Points;
+                litAvailablePoints.Text = u.Points.ToString();
+                AvailableBalance = u.Balance;
+                litAvailableBalance.Text = u.Balance.ToString("0.00");
+                MemberDiscountRate = u.DiscountRate;
+                if (u.DiscountRate < 1m)
+                {
+                    memberDiscountBox.Visible = true;
+                    litDiscountRate.Text = u.DiscountRate.ToString("0.0000");
+                    litDiscountRateDesc.Text = string.Format("{0}折", (u.DiscountRate * 10).ToString("0.0"));
+                }
+            }
+
+            decimal total = unitPrice * quantity;
+<$ } $>
+
+            SubTotal = total;
+            litSubTotal.Text = total.ToString("0.00");
+            CalculateTotal();
+        }
+
+        private void CalculateTotal()
+        {
+            decimal discount = 0;
+            decimal memberDiscount = 0;
+
+            // 会员折扣
+            if (MemberDiscountRate < 1m)
+            {
+                memberDiscount = Math.Round(SubTotal * (1 - MemberDiscountRate), 2);
+                MemberDiscountAmount = memberDiscount;
+                litMemberDiscount.Text = memberDiscount.ToString("0.00");
+                memberDiscountRow.Visible = true;
+            }
+
+            <$ if (config.modules.coupons) { $>
+            // 优惠券折扣
+            if (ViewState["Discount"] != null)
+            {
+                discount = (decimal)ViewState["Discount"];
+            }
+            litDiscount.Text = discount.ToString("0.00");
+            <$ } $>
+
+            // 余额支付
+            if (UsedBalance > 0)
+            {
+                litBalancePaid.Text = UsedBalance.ToString("0.00");
+                balancePayRow.Visible = true;
+            }
+
+            // 最终应付 = 商品总额 - 会员折扣 - 优惠券 - 积分抵扣 - 余额抵扣
+            decimal finalTotal = SubTotal - memberDiscount - discount;
+            decimal pointsDiscount = UsedPoints / 100m;
+            finalTotal -= pointsDiscount;
+            finalTotal -= UsedBalance;
+
+            if (finalTotal < 0) finalTotal = 0;
+            litTotal.Text = finalTotal.ToString("0.00");
+        }
+
+        protected void btnApplyPoints_Click(object sender, EventArgs e)
+        {
+            int pointsToUse;
+            if (int.TryParse(txtPointsToUse.Text.Trim(), out pointsToUse))
+            {
+                if (pointsToUse < 0) pointsToUse = 0;
+                if (pointsToUse > AvailablePoints) pointsToUse = AvailablePoints;
+
+                UsedPoints = pointsToUse;
+                lblPointsMsg.Text = string.Format("使用 {0} 积分，抵扣 ￥{1}", pointsToUse, (pointsToUse / 100m).ToString("0.00"));
+                lblPointsMsg.ForeColor = System.Drawing.Color.FromArgb(16, 185, 129);
+            }
+            CalculateTotal();
+        }
+
+        <$ if (config.modules.coupons) { $>
+        protected void btnApplyCoupon_Click(object sender, EventArgs e)
+        {
+            string code = txtCouponCode.Text.Trim();
+            CouponBLL couponBLL = new CouponBLL();
+            Coupon coupon = couponBLL.GetCouponByCode(code);
+
+            if (coupon != null && DateTime.Now >= coupon.ValidFrom && DateTime.Now <= coupon.ValidTo && SubTotal >= coupon.MinOrderAmount)
+            {
+                decimal discount = coupon.DiscountAmount > SubTotal ? SubTotal : coupon.DiscountAmount;
+                ViewState["Discount"] = discount;
+                CouponId = coupon.CouponId;
+                lblCouponMsg.Text = string.Format("优惠券兑换成功！抵扣 ￥{0:0.00}", discount);
+                lblCouponMsg.ForeColor = System.Drawing.Color.FromArgb(16, 185, 129);
+            }
+            else
+            {
+                ViewState["Discount"] = 0m;
+                CouponId = null;
+                lblCouponMsg.Text = "优惠券无效或未满减";
+                lblCouponMsg.ForeColor = System.Drawing.Color.Red;
+            }
+            CalculateTotal();
+        }
+        <$ } $>
+
+        protected void btnApplyBalance_Click(object sender, EventArgs e)
+        {
+            decimal balanceToUse;
+            if (decimal.TryParse(txtBalanceToUse.Text.Trim(), out balanceToUse))
+            {
+                if (balanceToUse < 0) balanceToUse = 0;
+                if (balanceToUse > AvailableBalance) balanceToUse = AvailableBalance;
+
+                // 余额不能超过应付金额
+                decimal currentTotal = SubTotal - ((MemberDiscountRate < 1m) ? (SubTotal * (1 - MemberDiscountRate)) : 0)
+                    - (ViewState["Discount"] != null ? (decimal)ViewState["Discount"] : 0)
+                    - (UsedPoints / 100m);
+                if (balanceToUse > currentTotal) balanceToUse = currentTotal;
+
+                UsedBalance = balanceToUse;
+                lblBalanceMsg.Text = string.Format("使用余额 ￥{0:0.00}", balanceToUse);
+                lblBalanceMsg.ForeColor = System.Drawing.Color.FromArgb(16, 185, 129);
+            }
+            CalculateTotal();
+        }
+
+        protected void btnSubmitOrder_Click(object sender, EventArgs e)
+        {
+            int userId = (int)Session["UserId"];
+<$ if (config.modules.shoppingCart) { $>
+            string sessionId = Request.Cookies["CartSessionId"]?.Value;
+<$ } $>
+
+            decimal finalTotal = decimal.Parse(litTotal.Text);
+
+            string orderNo;
+<$ if (config.modules.shoppingCart) { $>
+            if (orderBLL.CreateOrder(userId, finalTotal, sessionId, out orderNo))
+<$ } else { $>
+            int productId = (int)ViewState["DirectProductId"];
+            int? skuId = ViewState["DirectSkuId"] == null ? (int?)null : (int)ViewState["DirectSkuId"];
+            int quantity = (int)ViewState["DirectQuantity"];
+            if (orderBLL.CreateDirectOrder(userId, productId, skuId, quantity, finalTotal, out orderNo))
+<$ } $>
+            {
+                // 扣除积分
+                if (UsedPoints > 0)
+                {
+                    UserBLL userBLL = new UserBLL();
+                    userBLL.AddPoints(userId, -UsedPoints);
+                }
+
+                // 扣除余额
+                if (UsedBalance > 0)
+                {
+                    UserBLL userBLL = new UserBLL();
+                    userBLL.DeductBalance(userId, UsedBalance);
+                }
+
+                <$ if (config.modules.coupons) { $>
+                if (CouponId.HasValue)
+                {
+                    orderBLL.BindCouponToOrder(orderNo, CouponId.Value);
+                }
+                <$ } $>
+
+<$ if (config.modules.emailNotification) { $>
+                UserBLL notifyUserBLL = new UserBLL();
+                User notifyUser = notifyUserBLL.GetUserById(userId);
+                if (notifyUser != null && !string.IsNullOrWhiteSpace(notifyUser.Email))
+                {
+                    EmailBLL emailBLL = new EmailBLL();
+                    emailBLL.SendTemplateEmail("ORDER_CREATED", notifyUser.Email, new Dictionary<string, string>
+                    {
+                        { "OrderNo", orderNo },
+                        { "Amount", finalTotal.ToString("0.00") }
+                    });
+                }
+<$ } $>
+
+                // 如果余额已完全支付，直接标记为已付款
+                if (finalTotal == 0 && UsedBalance > 0)
+                {
+                    orderBLL.PayOrder(orderNo);
+                    decimal actualPaid = SubTotal - MemberDiscountAmount
+                        - (ViewState["Discount"] != null ? (decimal)ViewState["Discount"] : 0);
+                    if (actualPaid > 0)
+                    {
+                        UserBLL pointsUserBLL = new UserBLL();
+                        int pointsToReward = (int)Math.Floor(actualPaid);
+                        if (pointsToReward > 0)
+                        {
+                            pointsUserBLL.AddPoints(userId, pointsToReward);
+                        }
+                    }
+                    Response.Redirect(string.Format("PayCallback.aspx?orderNo={0}&status=success", orderNo));
+                }
+                else
+                {
+                    Response.Redirect(string.Format("Pay.aspx?orderNo={0}&amount={1}", orderNo, finalTotal));
+                }
+            }
+            else
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "err", "alert('订单创建失败，请稍后重试');", true);
+            }
+        }
+
+    }
+}

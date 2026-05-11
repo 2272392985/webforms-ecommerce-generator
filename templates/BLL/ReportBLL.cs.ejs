@@ -1,0 +1,45 @@
+using System.Data;
+using <$= projectName $>.DAL;
+
+namespace <$= projectName $>.BLL
+{
+    /// <summary>
+    /// 后台报表与仪表盘业务逻辑。
+    /// </summary>
+    public class ReportBLL
+    {
+        private ReportDAL dal = new ReportDAL();
+
+        public decimal GetTotalSales()
+        {
+            return dal.GetTotalSales();
+        }
+
+        public int GetTodayOrders()
+        {
+            return dal.GetTodayOrders();
+        }
+
+        public int GetTodayNewUsers()
+        {
+            return dal.GetTodayNewUsers();
+        }
+
+        public int GetTotalProducts()
+        {
+            return dal.GetTotalProducts();
+        }
+
+<$ if (config.modules.dataCharts) { $>
+        public DataTable GetSalesTrendLast7Days()
+        {
+            return dal.GetSalesTrendLast7Days();
+        }
+
+        public DataTable GetTopCategories()
+        {
+            return dal.GetTopCategories();
+        }
+<$ } $>
+    }
+}

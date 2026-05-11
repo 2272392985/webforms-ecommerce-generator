@@ -1,0 +1,100 @@
+using System;
+<$ if (config.modules.emailNotification) { $>
+using System.Collections.Generic;
+<$ } $>
+using System.Web.UI;
+using <$= projectName $>.Model;
+<$ if (config.architecture === 'three-layer') { $>
+using <$= projectName $>.BLL;
+<$ } else { $>
+using <$= projectName $>.DAL;
+<$ if (config.modules.passwordEncryption) { $>
+using <$= projectName $>.Common;
+<$ } $>
+<$ if (config.modules.emailNotification) { $>
+using <$= projectName $>.BLL;
+<$ } $>
+<$ } $>
+
+namespace <$= projectName $>.Web
+{
+    public partial class Register : Page
+    {
+<$ if (config.architecture === 'three-layer') { $>
+        private UserBLL bll = new UserBLL();
+<$ } else { $>
+        private UserDAL dal = new UserDAL();
+<$ } $>
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+        }
+
+        protected void btnRegister_Click(object sender, EventArgs e)
+        {
+            string username = txtUsername.Text.Trim();
+            string email = txtEmail.Text.Trim();
+            string password = txtPassword.Text.Trim();
+            string confirmPassword = txtConfirmPassword.Text.Trim();
+
+            if (password != confirmPassword)
+            {
+                ShowError("两次输入的密码不一致！");
+                return;
+            }
+
+<$ if (config.modules.captcha) { $>
+            string captcha = txtCaptcha.Text.Trim();
+            if (Session["CaptchaCode"] == null || captcha.ToLower() != Session["CaptchaCode"].ToString().ToLower())
+            {
+                ShowError("验证码错误！");
+                return;
+            }
+<$ } $>
+
+            User u = new User
+            {
+                Username = username,
+                Email = email,
+                Role = "Customer"
+            };
+
+            bool success = false;
+<$ if (config.architecture === 'three-layer') { $>
+            success = bll.Register(u, password);
+<$ } else { $>
+            // Simulating direct DAL logic
+<$ if (config.modules.passwordEncryption) { $>
+            u.Salt = SecurityHelper.CreateSalt();
+            u.PasswordHash = SecurityHelper.Sha256(password, u.Salt);
+<$ } else { $>
+            u.PasswordHash = password;
+<$ } $>
+            success = dal.InsertUser(u);
+<$ } $>
+
+            if (success)
+            {
+<$ if (config.modules.emailNotification) { $>
+                EmailBLL emailBLL = new EmailBLL();
+                emailBLL.SendTemplateEmail("REGISTER_SUCCESS", email, new Dictionary<string, string>
+                {
+                    { "Username", username },
+                    { "SiteName", "<$= projectName $>" }
+                });
+<$ } $>
+                Response.Redirect("Login.aspx?registered=true");
+            }
+            else
+            {
+                ShowError("注册失败，可能用户名已存在。");
+            }
+        }
+
+        private void ShowError(string msg)
+        {
+            lblError.Text = msg;
+            lblError.Visible = true;
+        }
+    }
+}

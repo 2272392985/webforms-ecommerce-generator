@@ -1,0 +1,175 @@
+<$ if (config.modules.emailNotification) { $>
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+
+namespace <$= projectName $>.DAL
+{
+    /// <summary>
+    /// 邮件模板与发送日志数据访问。
+    /// </summary>
+    public class EmailDAL
+    {
+        public DataTable SearchTemplates(string keyword)
+        {
+            string sql = "SELECT * FROM EmailTemplates WHERE IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            List<SqlParameter> parameters = new List<SqlParameter>();
+<$ } else { $>
+            List<MySqlParameter> parameters = new List<MySqlParameter>();
+<$ } $>
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND (TemplateCode LIKE @Keyword OR Subject LIKE @Keyword)";
+<$ if (config.database === 'sqlserver') { $>
+                parameters.Add(new SqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } else { $>
+                parameters.Add(new MySqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } $>
+            }
+
+            sql += " ORDER BY ModifiedDate DESC";
+            return SqlHelper.ExecuteQuery(sql, parameters.ToArray());
+        }
+
+        public DataRow GetTemplateById(int templateId)
+        {
+            string sql = "SELECT * FROM EmailTemplates WHERE TemplateId = @TemplateId AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            DataTable dt = SqlHelper.ExecuteQuery(sql, new SqlParameter("@TemplateId", templateId));
+<$ } else { $>
+            DataTable dt = SqlHelper.ExecuteQuery(sql, new MySqlParameter("@TemplateId", templateId));
+<$ } $>
+            return dt.Rows.Count == 0 ? null : dt.Rows[0];
+        }
+
+        public DataRow GetTemplateByCode(string templateCode)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "SELECT TOP 1 * FROM EmailTemplates WHERE TemplateCode = @TemplateCode AND IsDeleted = 0";
+            DataTable dt = SqlHelper.ExecuteQuery(sql, new SqlParameter("@TemplateCode", templateCode));
+<$ } else { $>
+            string sql = "SELECT * FROM EmailTemplates WHERE TemplateCode = @TemplateCode AND IsDeleted = 0 LIMIT 1";
+            DataTable dt = SqlHelper.ExecuteQuery(sql, new MySqlParameter("@TemplateCode", templateCode));
+<$ } $>
+            return dt.Rows.Count == 0 ? null : dt.Rows[0];
+        }
+
+        public bool SaveTemplate(int? templateId, string templateCode, string subject, string body)
+        {
+            bool isEdit = templateId.HasValue;
+            string sql = isEdit
+                ? "UPDATE EmailTemplates SET TemplateCode=@TemplateCode, Subject=@Subject, Body=@Body, ModifiedDate=<$= config.database === 'sqlserver' ? 'GETDATE()' : 'NOW()' $> WHERE TemplateId=@TemplateId AND IsDeleted = 0"
+                : "INSERT INTO EmailTemplates (TemplateCode, Subject, Body) VALUES (@TemplateCode, @Subject, @Body)";
+<$ if (config.database === 'sqlserver') { $>
+            if (isEdit)
+            {
+                return SqlHelper.ExecuteNonQuery(sql,
+                    new SqlParameter("@TemplateCode", templateCode),
+                    new SqlParameter("@Subject", subject),
+                    new SqlParameter("@Body", body),
+                    new SqlParameter("@TemplateId", templateId.Value)) > 0;
+            }
+
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@TemplateCode", templateCode),
+                new SqlParameter("@Subject", subject),
+                new SqlParameter("@Body", body)) > 0;
+<$ } else { $>
+            if (isEdit)
+            {
+                return SqlHelper.ExecuteNonQuery(sql,
+                    new MySqlParameter("@TemplateCode", templateCode),
+                    new MySqlParameter("@Subject", subject),
+                    new MySqlParameter("@Body", body),
+                    new MySqlParameter("@TemplateId", templateId.Value)) > 0;
+            }
+
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@TemplateCode", templateCode),
+                new MySqlParameter("@Subject", subject),
+                new MySqlParameter("@Body", body)) > 0;
+<$ } $>
+        }
+
+        public bool DeleteTemplate(int templateId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE EmailTemplates SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE TemplateId = @TemplateId";
+            return SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@TemplateId", templateId)) > 0;
+<$ } else { $>
+            string sql = "UPDATE EmailTemplates SET IsDeleted = 1, ModifiedDate = NOW() WHERE TemplateId = @TemplateId";
+            return SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@TemplateId", templateId)) > 0;
+<$ } $>
+        }
+
+        public bool DeleteTemplate(int templateId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT TemplateCode FROM EmailTemplates WHERE TemplateId = @TemplateId AND IsDeleted = 0",
+                    new SqlParameter("@TemplateId", templateId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE EmailTemplates SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE TemplateId = @TemplateId AND IsDeleted = 0",
+                    new SqlParameter("@TemplateId", templateId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "EmailTemplates"),
+                    new SqlParameter("@RecordId", templateId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT TemplateCode FROM EmailTemplates WHERE TemplateId = @TemplateId AND IsDeleted = 0",
+                    new MySqlParameter("@TemplateId", templateId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE EmailTemplates SET IsDeleted = 1, ModifiedDate = NOW() WHERE TemplateId = @TemplateId AND IsDeleted = 0",
+                    new MySqlParameter("@TemplateId", templateId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "EmailTemplates"),
+                    new MySqlParameter("@RecordId", templateId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteTemplate(templateId);
+<$ } $>
+        }
+
+        public void LogEmail(string toEmail, string subject, string body, bool isSuccess, string errorMessage)
+        {
+            string sql = "INSERT INTO EmailLogs (ToEmail, Subject, Body, IsSuccess, ErrorMessage) VALUES (@ToEmail, @Subject, @Body, @IsSuccess, @ErrorMessage)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@ToEmail", toEmail),
+                new SqlParameter("@Subject", subject),
+                new SqlParameter("@Body", body),
+                new SqlParameter("@IsSuccess", isSuccess),
+                new SqlParameter("@ErrorMessage", (object)errorMessage ?? DBNull.Value));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@ToEmail", toEmail),
+                new MySqlParameter("@Subject", subject),
+                new MySqlParameter("@Body", body),
+                new MySqlParameter("@IsSuccess", isSuccess),
+                new MySqlParameter("@ErrorMessage", (object)errorMessage ?? DBNull.Value));
+<$ } $>
+        }
+    }
+}
+<$ } $>

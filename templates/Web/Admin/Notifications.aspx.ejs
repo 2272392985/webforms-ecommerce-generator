@@ -1,0 +1,49 @@
+<$ if (config.modules.notificationCenter) { $>
+<%@ Page Title="通知管理" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Notifications.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Notifications" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">通知管理</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card">
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索通知标题或类型"></asp:TextBox>
+            </div>
+            <div class="toolbar-actions">
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+                <asp:Button ID="btnSendTest" runat="server" Text="发送测试通知" CssClass="btn btn-outline" OnClick="btnSendTest_Click" />
+            </div>
+        </div>
+
+        <asp:GridView ID="gvNotifications" runat="server" AutoGenerateColumns="False" CssClass="table"
+            AllowPaging="True" PageSize="10" OnPageIndexChanging="gvNotifications_PageIndexChanging"
+            OnRowDeleting="gvNotifications_RowDeleting" DataKeyNames="NotificationId"
+            EmptyDataText="暂无通知">
+            <Columns>
+                <asp:BoundField DataField="NotificationId" HeaderText="ID" />
+                <asp:BoundField DataField="Title" HeaderText="标题" />
+                <asp:BoundField DataField="Type" HeaderText="类型" />
+                <asp:TemplateField HeaderText="已读">
+                    <ItemTemplate>
+                        <span style='<%# Convert.ToBoolean(Eval("IsRead")) ? "color:#10B981;font-weight:600;" : "color:#EF4444;font-weight:600;" %>'>
+                            <%# Convert.ToBoolean(Eval("IsRead")) ? "是" : "否" %>
+                        </span>
+                    </ItemTemplate>
+                </asp:TemplateField>
+                <asp:BoundField DataField="CreatedDate" HeaderText="时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnDelete" runat="server" CommandName="Delete" Text="删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除这条通知吗？');"></asp:LinkButton>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+            <EmptyDataTemplate><div class="empty-row">暂无通知</div></EmptyDataTemplate>
+        </asp:GridView>
+        <asp:Label ID="lblMessage" runat="server" CssClass="message"></asp:Label>
+    </div>
+</asp:Content>
+<$ } $>

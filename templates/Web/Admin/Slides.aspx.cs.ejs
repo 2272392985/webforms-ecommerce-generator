@@ -1,0 +1,132 @@
+<$ if (config.modules.homeCarousel) { $>
+using System;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Slides : Page
+    {
+        private readonly SlideBLL bll = new SlideBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private void BindGrid()
+        {
+            gvSlides.DataSource = bll.SearchSlides(txtSearch.Text.Trim());
+            gvSlides.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvSlides.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvSlides.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnAdd_Click(object sender, EventArgs e)
+        {
+            int sortOrder;
+            int.TryParse(txtSortOrder.Text.Trim(), out sortOrder);
+            Slide s = new Slide
+            {
+                ImageUrl = txtImageUrl.Text.Trim(),
+                LinkUrl = txtLinkUrl.Text.Trim(),
+                SortOrder = sortOrder
+            };
+
+            if (string.IsNullOrEmpty(s.ImageUrl))
+            {
+                ShowMessage("请输入轮播图图片地址。", false);
+                return;
+            }
+
+            bll.AddSlide(s);
+            txtImageUrl.Text = string.Empty;
+            txtLinkUrl.Text = string.Empty;
+            txtSortOrder.Text = "0";
+            ShowMessage("轮播图已添加。", true);
+            BindGrid();
+        }
+
+        protected void gvSlides_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvSlides.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvSlides_RowEditing(object sender, GridViewEditEventArgs e)
+        {
+            gvSlides.EditIndex = e.NewEditIndex;
+            BindGrid();
+        }
+
+        protected void gvSlides_RowCancelingEdit(object sender, GridViewCancelEditEventArgs e)
+        {
+            gvSlides.EditIndex = -1;
+            BindGrid();
+        }
+
+        protected void gvSlides_RowUpdating(object sender, GridViewUpdateEventArgs e)
+        {
+            GridViewRow row = gvSlides.Rows[e.RowIndex];
+            int slideId = Convert.ToInt32(gvSlides.DataKeys[e.RowIndex].Value);
+            TextBox txtEditImageUrl = row.FindControl("txtEditImageUrl") as TextBox;
+            TextBox txtLinkUrlEdit = row.Cells[2].Controls[0] as TextBox;
+            TextBox txtSortOrderEdit = row.Cells[3].Controls[0] as TextBox;
+
+            int sortOrder;
+            int.TryParse(txtSortOrderEdit == null ? "0" : txtSortOrderEdit.Text.Trim(), out sortOrder);
+            string imageUrl = txtEditImageUrl == null ? string.Empty : txtEditImageUrl.Text.Trim();
+            if (string.IsNullOrEmpty(imageUrl))
+            {
+                ShowMessage("图片地址不能为空。", false);
+                return;
+            }
+
+            bll.UpdateSlide(new Slide
+            {
+                SlideId = slideId,
+                ImageUrl = imageUrl,
+                LinkUrl = txtLinkUrlEdit == null ? string.Empty : txtLinkUrlEdit.Text.Trim(),
+                SortOrder = sortOrder
+            });
+
+            gvSlides.EditIndex = -1;
+            ShowMessage("轮播图已保存。", true);
+            BindGrid();
+        }
+
+        protected void gvSlides_RowDeleting(object sender, GridViewDeleteEventArgs e)
+        {
+            int slideId = Convert.ToInt32(gvSlides.DataKeys[e.RowIndex].Value);
+            int? deletedBy = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            bool success = bll.DeleteSlide(slideId, deletedBy);
+            ShowMessage(success ? "轮播图已删除。" : "轮播图删除失败，请稍后重试。", success);
+            BindGrid();
+        }
+
+        private void ShowMessage(string message, bool success)
+        {
+            lblMessage.Text = message;
+            lblMessage.ForeColor = success ? System.Drawing.ColorTranslator.FromHtml("#059669") : System.Drawing.ColorTranslator.FromHtml("#DC2626");
+        }
+    }
+}
+<$ } $>

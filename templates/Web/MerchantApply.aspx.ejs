@@ -1,0 +1,29 @@
+<$ if (config.userSystem === 'three-types') { $>
+<%@ Page Title="商家入驻" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="MerchantApply.aspx.cs" Inherits="<$= projectName $>.Web.MerchantApply" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="container" style="max-width:720px;">
+        <div class="card">
+            <h2>商家入驻申请</h2>
+            <asp:Label ID="lblMessage" runat="server"></asp:Label>
+            <div class="form-group">
+                <label>店铺名称</label>
+                <asp:TextBox ID="txtStoreName" runat="server" CssClass="form-control" required="true"></asp:TextBox>
+            </div>
+            <div class="form-group">
+                <label>联系人</label>
+                <asp:TextBox ID="txtContactName" runat="server" CssClass="form-control" required="true"></asp:TextBox>
+            </div>
+            <div class="form-group">
+                <label>联系电话</label>
+                <asp:TextBox ID="txtContactPhone" runat="server" CssClass="form-control" required="true"></asp:TextBox>
+            </div>
+            <div class="form-group">
+                <label>经营说明</label>
+                <asp:TextBox ID="txtDescription" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="5"></asp:TextBox>
+            </div>
+            <asp:Button ID="btnSubmit" runat="server" Text="提交申请" CssClass="btn" OnClick="btnSubmit_Click" />
+        </div>
+    </div>
+</asp:Content>
+<$ } $>

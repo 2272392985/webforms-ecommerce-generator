@@ -1,0 +1,115 @@
+using System;
+using System.Web;
+using System.Web.Security;
+using System.Web.UI;
+<$ if (config.architecture === 'three-layer') { $>
+using <$= projectName $>.BLL;
+<$ } else { $>
+using <$= projectName $>.DAL;
+<$ if (config.modules.passwordEncryption) { $>
+using <$= projectName $>.Common;
+<$ } $>
+<$ } $>
+<$ if (config.modules.shoppingCart && config.architecture !== 'three-layer') { $>
+using <$= projectName $>.BLL;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Login : Page
+    {
+<$ if (config.architecture === 'three-layer') { $>
+        private readonly UserBLL bll = new UserBLL();
+<$ } else { $>
+        private readonly UserDAL dal = new UserDAL();
+<$ } $>
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+        }
+
+        protected void btnLogin_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                string username = txtUsername.Text.Trim();
+                string password = txtPassword.Text.Trim();
+
+<$ if (config.modules.captcha) { $>
+                string captcha = txtCaptcha.Text.Trim();
+                if (Session["CaptchaCode"] == null || captcha.ToLower() != Session["CaptchaCode"].ToString().ToLower())
+                {
+                    lblError.Text = "验证码错误";
+                    lblError.Visible = true;
+                    return;
+                }
+<$ } $>
+
+                User user = null;
+<$ if (config.architecture === 'three-layer') { $>
+                user = bll.Login(username, password);
+<$ } else { $>
+                user = dal.GetUserByUsername(username);
+                if (user != null)
+                {
+                    bool isValid;
+<$ if (config.modules.passwordEncryption) { $>
+                    isValid = SecurityHelper.VerifyPassword(password, user.Salt, user.PasswordHash);
+<$ } else { $>
+                    isValid = user.PasswordHash == password;
+<$ } $>
+                    if (!isValid)
+                    {
+                        user = null;
+                    }
+                }
+<$ } $>
+
+                if (user == null)
+                {
+                    lblError.Text = "用户名或密码错误";
+                    lblError.Visible = true;
+                    return;
+                }
+
+<$ if (config.modules.rememberMe) { $>
+                bool rememberMe = chkRememberMe.Checked;
+<$ } else { $>
+                bool rememberMe = false;
+<$ } $>
+                FormsAuthentication.SetAuthCookie(user.Username, rememberMe);
+                Session["UserId"] = user.UserId;
+                Session["Role"] = user.Role;
+
+<$ if (config.modules.shoppingCart) { $>
+                if (Request.Cookies["CartSessionId"] != null)
+                {
+                    new CartBLL().MergeGuestCartToUser(Request.Cookies["CartSessionId"].Value, user.UserId);
+                    HttpCookie cartCookie = new HttpCookie("CartSessionId", Request.Cookies["CartSessionId"].Value);
+                    cartCookie.Expires = DateTime.Now.AddDays(30);
+                    cartCookie.HttpOnly = true;
+                    Response.Cookies.Add(cartCookie);
+                }
+<$ } $>
+
+                if (user.Role == "Admin")
+                {
+                    Response.Redirect("~/Admin/Dashboard.aspx");
+                }
+                else
+                {
+                    Response.Redirect(Request.QueryString["ReturnUrl"] ?? "~/Default.aspx");
+                }
+            }
+            catch (Exception ex)
+            {
+                string errorMessage = ex is InvalidOperationException
+                    ? ex.Message
+                    : "登录失败，请检查数据库配置和连接状态。";
+                lblError.Text = Server.HtmlEncode(errorMessage);
+                lblError.Visible = true;
+            }
+        }
+    }
+}

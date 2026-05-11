@@ -1,0 +1,17 @@
+<$ if (config.modules.homeCarousel) { $>
+using System;
+
+namespace <$= projectName $>.Model
+{
+    public class Slide
+    {
+        public int SlideId { get; set; }
+        public string ImageUrl { get; set; }
+        public string LinkUrl { get; set; }
+        public int SortOrder { get; set; }
+        public DateTime CreatedDate { get; set; }
+        public DateTime ModifiedDate { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+}
+<$ } $>

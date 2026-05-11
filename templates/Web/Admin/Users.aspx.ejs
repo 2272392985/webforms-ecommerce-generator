@@ -1,0 +1,82 @@
+<%@ Page Title="用户管理" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Users.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Users" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">
+    用户管理
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card">
+        <div style="margin-bottom: 20px;">
+            <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control" placeholder="搜索用户名或邮箱" Width="300px" style="display:inline-block;"></asp:TextBox>
+            <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+            <$ if (config.modules.dataExport) { $>
+            <asp:Button ID="btnExport" runat="server" Text="导出Excel" CssClass="btn btn-outline" OnClick="btnExport_Click" />
+            <$ } $>
+        </div>
+
+        <asp:Label ID="lblListMessage" runat="server" CssClass="message"></asp:Label>
+
+        <asp:GridView ID="gvUsers" runat="server" AutoGenerateColumns="False" CssClass="table"
+            AllowPaging="True" PageSize="10" OnPageIndexChanging="gvUsers_PageIndexChanging"
+            OnRowDeleting="gvUsers_RowDeleting" OnRowCommand="gvUsers_RowCommand" DataKeyNames="UserId">
+            <Columns>
+                <asp:BoundField DataField="UserId" HeaderText="ID" />
+                <asp:BoundField DataField="Username" HeaderText="用户名" />
+                <asp:BoundField DataField="Email" HeaderText="邮箱" />
+                <asp:BoundField DataField="Role" HeaderText="角色" />
+                <asp:BoundField DataField="Points" HeaderText="积分" />
+                <asp:TemplateField HeaderText="余额">
+                    <ItemTemplate>
+                        ￥<%# Eval("Balance", "{0:F2}") %>
+                    </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="折扣率">
+                    <ItemTemplate>
+                        <%# Eval("DiscountRate") != DBNull.Value ? (Convert.ToDecimal(Eval("DiscountRate")) < 1m ? (Convert.ToDecimal(Eval("DiscountRate")) * 10).ToString("0.0") + "折" : "无") : "无" %>
+                    </ItemTemplate>
+                </asp:TemplateField>
+                <asp:BoundField DataField="CreatedDate" HeaderText="注册时间" DataFormatString="{0:yyyy-MM-dd}" />
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnSetDiscount" runat="server" CommandName="SetDiscount" CommandArgument='<%# Eval("UserId") %>' Text="设置折扣" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                            <asp:LinkButton ID="btnDelete" runat="server" CommandName="Delete" Text="删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除该用户吗？');"></asp:LinkButton>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+            <EmptyDataTemplate>
+                <div style="padding: 20px; text-align: center; color: #999;">暂无用户数据</div>
+            </EmptyDataTemplate>
+        </asp:GridView>
+
+        <!-- 折扣调整面板 -->
+        <asp:Panel ID="pnlSetDiscount" runat="server" Visible="false" style="margin-top:20px; padding:20px; background:#F9FAFB; border-radius:8px;">
+            <h4 style="margin-bottom:15px;">为用户 <asp:Literal ID="litDiscountUserName" runat="server"></asp:Literal> 设置折扣率</h4>
+            <asp:HiddenField ID="hfDiscountUserId" runat="server" />
+            <div style="display:flex; gap:10px; align-items:center;">
+                <asp:TextBox ID="txtDiscountRate" runat="server" CssClass="form-control" Width="150px" placeholder="如 0.95 = 95折"></asp:TextBox>
+                <asp:Button ID="btnSaveDiscount" runat="server" Text="保存" CssClass="btn" OnClick="btnSaveDiscount_Click" />
+                <asp:Button ID="btnCancelDiscount" runat="server" Text="取消" CssClass="btn btn-outline" OnClick="btnCancelDiscount_Click" CausesValidation="false" />
+            </div>
+            <p style="font-size:0.85em; color: var(--text-light); margin-top:8px;">示例: 0.95 表示95折, 0.9 表示9折, 1 表示无折扣</p>
+            <asp:Label ID="lblDiscountMsg" runat="server" style="display:block; margin-top:8px;"></asp:Label>
+        </asp:Panel>
+    </div>
+    <style>
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        .table th { background-color: #f9fafb; font-weight: 500; }
+        .pagination { margin-top: 20px; display: flex; justify-content: flex-end; }
+        .pagination td { padding: 0; border: none; }
+        .pagination a, .pagination span { padding: 8px 12px; margin-left: 5px; border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-dark); text-decoration: none; }
+        .pagination span { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+        .action-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .action-group .btn-sm { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; height: 38px; padding: 0 14px; border-radius: 10px; font-size: 0.875rem; line-height: 1; font-weight: 600; text-decoration: none; border: 1px solid transparent; }
+        .btn-action { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+        .btn-action:hover { background-color: #4338CA; border-color: #4338CA; color: #fff; }
+        .btn-danger-action { background-color: #fff; color: #EF4444; border-color: #FCA5A5; }
+        .btn-danger-action:hover { background-color: #EF4444; color: #fff; border-color: #EF4444; }
+    </style>
+</asp:Content>

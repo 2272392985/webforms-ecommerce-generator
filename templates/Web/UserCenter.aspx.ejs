@@ -1,0 +1,96 @@
+<%@ Page Title="用户中心" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="UserCenter.aspx.cs" Inherits="<$= projectName $>.Web.UserCenter" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .user-center { display: flex; gap: 30px; margin-top: 30px; }
+        .user-sidebar { width: 250px; background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; height: fit-content; }
+        .user-sidebar ul { list-style: none; padding: 0; }
+        .user-sidebar li { margin-bottom: 15px; }
+        .user-sidebar a { color: var(--text-dark); text-decoration: none; font-weight: 500; }
+        .user-sidebar a:hover { color: var(--primary-color); }
+        .user-content { flex: 1; background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); padding: 30px; }
+        .order-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .order-table th, .order-table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        .status-Pending { color: #F59E0B; }
+        .status-Paid { color: #10B981; }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="container user-center">
+        <aside class="user-sidebar">
+            <h3>我的账户</h3>
+            <p style="margin-bottom: 10px; color: var(--text-light);">可用积分: <strong><asp:Literal ID="litPoints" runat="server" Text="0"></asp:Literal></strong></p>
+            <p style="margin-bottom: 10px; color: var(--text-light);">账户余额: <strong>￥<asp:Literal ID="litBalance" runat="server" Text="0.00"></asp:Literal></strong></p>
+            <p style="margin-bottom: 15px; color: var(--text-light);">会员折扣: <strong><asp:Literal ID="litDiscountRateSide" runat="server" Text="无"></asp:Literal></strong></p>
+            <ul>
+                <li><a href="Profile.aspx">个人资料</a></li>
+                <li><a href="#orders">我的订单</a></li>
+                <$ if (config.modules.favorites) { $>
+                <li><a href="#favorites">我的收藏</a></li>
+                <$ } $>
+                <$ if (config.modules.browsingHistory) { $>
+                <li><a href="#history">浏览足迹</a></li>
+                <$ } $>
+            </ul>
+        </aside>
+
+        <main class="user-content">
+            <h2 id="orders">我的订单</h2>
+            <asp:GridView ID="gvOrders" runat="server" AutoGenerateColumns="false" CssClass="order-table" EmptyDataText="您还没有下过订单。" OnRowCommand="gvOrders_RowCommand">
+                <Columns>
+                    <asp:BoundField DataField="OrderNo" HeaderText="订单号" />
+                    <asp:BoundField DataField="TotalAmount" HeaderText="总金额" DataFormatString="￥{0:F2}" />
+                    <asp:TemplateField HeaderText="状态">
+                        <ItemTemplate>
+                            <span class='status-<%# Eval("Status") %>'><%# Eval("Status") %></span>
+                            <div style="font-size: 0.85em; color: var(--text-light); margin-top: 5px;">
+                                <%# Eval("TrackingCompany") != DBNull.Value && Eval("TrackingNumber") != DBNull.Value ? Eval("TrackingCompany") + ": " + Eval("TrackingNumber") : "" %>
+                            </div>
+                        </ItemTemplate>
+                    </asp:TemplateField>
+                    <asp:BoundField DataField="CreatedDate" HeaderText="下单时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                    <asp:TemplateField HeaderText="操作">
+                        <ItemTemplate>
+                            <a href='Pay.aspx?orderNo=<%# Eval("OrderNo") %>&amount=<%# Eval("TotalAmount") %>' Visible='<%# Eval("Status").ToString() == "Pending" %>' runat="server">去支付</a>
+                            <asp:LinkButton ID="btnCancel" runat="server" CommandName="CancelOrder" CommandArgument='<%# Eval("OrderNo") %>' Visible='<%# Eval("Status").ToString() == "Pending" %>' Text="取消订单"></asp:LinkButton>
+                            <asp:LinkButton ID="btnReceive" runat="server" CommandName="ReceiveOrder" CommandArgument='<%# Eval("OrderNo") %>' Visible='<%# Eval("Status").ToString() == "Shipped" %>' Text="确认收货"></asp:LinkButton>
+                            <asp:LinkButton ID="btnRefund" runat="server" CommandName="RequestRefund" CommandArgument='<%# Eval("OrderNo") %>' Visible='<%# Eval("Status").ToString() == "Paid" || Eval("Status").ToString() == "Shipped" %>' Text="申请退款"></asp:LinkButton>
+                        </ItemTemplate>
+                    </asp:TemplateField>
+                </Columns>
+            </asp:GridView>
+
+            <$ if (config.modules.favorites) { $>
+            <h2 id="favorites" style="margin-top: 40px;">我的收藏</h2>
+            <asp:GridView ID="gvFavorites" runat="server" AutoGenerateColumns="false" CssClass="order-table" EmptyDataText="您还没有收藏任何商品。" OnRowCommand="gvFavorites_RowCommand">
+                <Columns>
+                    <asp:BoundField DataField="ProductName" HeaderText="商品名称" />
+                    <asp:BoundField DataField="Price" HeaderText="价格" DataFormatString="￥{0:F2}" />
+                    <asp:TemplateField HeaderText="操作">
+                        <ItemTemplate>
+                            <a href='ProductDetail.aspx?id=<%# Eval("ProductId") %>' class="btn btn-sm">去购买</a>
+                            <asp:LinkButton ID="btnRemoveFavorite" runat="server" CommandName="RemoveFavorite" CommandArgument='<%# Eval("ProductId") %>' CssClass="btn btn-sm btn-outline" style="margin-left: 8px;">取消收藏</asp:LinkButton>
+                        </ItemTemplate>
+                    </asp:TemplateField>
+                </Columns>
+            </asp:GridView>
+            <$ } $>
+
+            <$ if (config.modules.browsingHistory) { $>
+            <h2 id="history" style="margin-top: 40px;">浏览足迹</h2>
+            <asp:GridView ID="gvHistory" runat="server" AutoGenerateColumns="false" CssClass="order-table" EmptyDataText="暂无浏览记录。">
+                <Columns>
+                    <asp:BoundField DataField="ProductName" HeaderText="商品名称" />
+                    <asp:BoundField DataField="ViewedDate" HeaderText="浏览时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                    <asp:TemplateField HeaderText="操作">
+                        <ItemTemplate>
+                            <a href='ProductDetail.aspx?id=<%# Eval("ProductId") %>' class="btn btn-sm btn-outline">再次查看</a>
+                        </ItemTemplate>
+                    </asp:TemplateField>
+                </Columns>
+            </asp:GridView>
+            <$ } $>
+        </main>
+    </div>
+</asp:Content>

@@ -1,0 +1,85 @@
+using System;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Stocks : Page
+    {
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireBackOffice(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindData();
+            }
+        }
+
+        private void BindData()
+        {
+            var orderDAL = new <$= projectName $>.DAL.OrderDAL();
+            int threshold = 10;
+            litThreshold.Text = threshold.ToString();
+            int? merchantId = GetMerchantScope();
+
+            DataTable dtLow = orderDAL.GetLowStockProducts(threshold, merchantId);
+            DataTable dtLog = orderDAL.GetStockLog(merchantId);
+            string keyword = txtSearch.Text.Trim().Replace("'", "''");
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                DataView lowView = dtLow.DefaultView;
+                lowView.RowFilter = string.Format("Convert(ProductId, 'System.String') LIKE '%{0}%' OR ProductName LIKE '%{0}%'", keyword);
+                gvLowStock.DataSource = lowView;
+
+                DataView logView = dtLog.DefaultView;
+                logView.RowFilter = string.Format("Convert(LogId, 'System.String') LIKE '%{0}%' OR OrderNo LIKE '%{0}%' OR ChangeType LIKE '%{0}%' OR OrderStatus LIKE '%{0}%'", keyword);
+                gvStockLog.DataSource = logView;
+            }
+            else
+            {
+                gvLowStock.DataSource = dtLow;
+                gvStockLog.DataSource = dtLog;
+            }
+
+            gvLowStock.DataBind();
+            gvStockLog.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvLowStock.PageIndex = 0;
+            gvStockLog.PageIndex = 0;
+            BindData();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvLowStock.PageIndex = 0;
+            gvStockLog.PageIndex = 0;
+            BindData();
+        }
+
+        protected void gvStockLog_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvStockLog.PageIndex = e.NewPageIndex;
+            BindData();
+        }
+
+        protected void gvLowStock_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvLowStock.PageIndex = e.NewPageIndex;
+            BindData();
+        }
+
+        private int? GetMerchantScope()
+        {
+            return Session["Role"] != null && Session["Role"].ToString() == "Merchant"
+                ? Convert.ToInt32(Session["UserId"])
+                : (int?)null;
+        }
+    }
+}

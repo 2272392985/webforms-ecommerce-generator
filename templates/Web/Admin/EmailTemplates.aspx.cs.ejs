@@ -1,0 +1,117 @@
+<$ if (config.modules.emailNotification) { $>
+using System;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class EmailTemplates : Page
+    {
+        private EmailBLL emailBLL = new EmailBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private void BindGrid()
+        {
+            gvTemplates.DataSource = emailBLL.SearchTemplates(txtSearch.Text);
+            gvTemplates.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvTemplates.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnResetSearch_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvTemplates.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnSave_Click(object sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(txtTemplateCode.Text) || string.IsNullOrWhiteSpace(txtSubject.Text))
+            {
+                ShowMessage("模板编码和标题不能为空。", false);
+                return;
+            }
+
+            int templateId;
+            bool isEdit = int.TryParse(hfTemplateId.Value, out templateId);
+            bool saved = emailBLL.SaveTemplate(isEdit ? (int?)templateId : null, txtTemplateCode.Text, txtSubject.Text, txtBody.Text);
+            if (!saved)
+            {
+                ShowMessage("邮件模板保存失败，请检查模板编码是否重复或数据是否完整。", false);
+                return;
+            }
+
+            ClearForm();
+            ShowMessage("邮件模板已保存。", true);
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            ClearForm();
+        }
+
+        protected void gvTemplates_RowCommand(object sender, GridViewCommandEventArgs e)
+        {
+            if (e.CommandName != "EditTemplate")
+            {
+                return;
+            }
+
+            int templateId = Convert.ToInt32(e.CommandArgument);
+            DataRow row = emailBLL.GetTemplateById(templateId);
+            if (row == null) return;
+
+            hfTemplateId.Value = templateId.ToString();
+            txtTemplateCode.Text = Convert.ToString(row["TemplateCode"]);
+            txtSubject.Text = Convert.ToString(row["Subject"]);
+            txtBody.Text = Convert.ToString(row["Body"]);
+        }
+
+        protected void gvTemplates_RowDeleting(object sender, GridViewDeleteEventArgs e)
+        {
+            int templateId = Convert.ToInt32(gvTemplates.DataKeys[e.RowIndex].Value);
+            int? deletedBy = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            bool success = emailBLL.DeleteTemplate(templateId, deletedBy);
+            ShowMessage(success ? "邮件模板已删除。" : "邮件模板删除失败，请稍后重试。", success);
+            BindGrid();
+        }
+
+        protected void gvTemplates_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvTemplates.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        private void ClearForm()
+        {
+            hfTemplateId.Value = string.Empty;
+            txtTemplateCode.Text = string.Empty;
+            txtSubject.Text = string.Empty;
+            txtBody.Text = string.Empty;
+        }
+
+        private void ShowMessage(string message, bool success)
+        {
+            lblMessage.Text = message;
+            lblMessage.ForeColor = success ? System.Drawing.ColorTranslator.FromHtml("#059669") : System.Drawing.ColorTranslator.FromHtml("#DC2626");
+        }
+    }
+}
+<$ } $>

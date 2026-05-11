@@ -1,0 +1,73 @@
+using System;
+using System.Data;
+using System.Web.UI;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class OrderDetail : Page
+    {
+        private OrderDAL orderDAL = new OrderDAL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (Session["UserId"] == null) { Response.Redirect("Login.aspx"); return; }
+            int userId = (int)Session["UserId"];
+            string orderNo = Request.QueryString["orderNo"];
+            if (string.IsNullOrEmpty(orderNo)) { Response.Redirect("UserCenter.aspx"); return; }
+            if (!orderDAL.UserOwnsOrder(orderNo, userId)) { Response.Redirect("UserCenter.aspx"); return; }
+
+            if (!IsPostBack) BindOrder(orderNo);
+        }
+
+        private void BindOrder(string orderNo)
+        {
+            DataRow order = orderDAL.GetOrderByOrderNo(orderNo);
+            if (order == null) { Response.Redirect("UserCenter.aspx"); return; }
+
+            litOrderNo.Text = orderNo;
+            litCreatedDate.Text = Convert.ToDateTime(order["CreatedDate"]).ToString("yyyy-MM-dd HH:mm");
+            litStatus.Text = order["Status"].ToString();
+            litTotal.Text = Convert.ToDecimal(order["TotalAmount"]).ToString("F2");
+
+            if (order["TrackingCompany"] != DBNull.Value && !string.IsNullOrEmpty(order["TrackingCompany"].ToString()))
+            {
+                trackingRow.Visible = true;
+                litTracking.Text = order["TrackingCompany"] + ": " + order["TrackingNumber"];
+            }
+
+            DataRow addr = orderDAL.GetOrderAddress(orderNo);
+            if (addr != null)
+            {
+                litReceiver.Text = addr["ReceiverName"].ToString();
+                litPhone.Text = addr["Phone"].ToString();
+                litAddress.Text = addr["AddressDetail"].ToString();
+            }
+
+            DataTable items = orderDAL.GetOrderItems(orderNo);
+            rptItems.DataSource = items; rptItems.DataBind();
+
+            DataTable timeline = orderDAL.GetOrderStatusLog(orderNo);
+            rptTimeline.DataSource = timeline; rptTimeline.DataBind();
+
+            string status = order["Status"].ToString();
+            btnCancel.Visible = (status == "Pending");
+            btnReceive.Visible = (status == "Shipped");
+        }
+
+        protected void btnCancel_Click(object sender, EventArgs e)
+        {
+            string orderNo = Request.QueryString["orderNo"];
+            orderDAL.UpdateStatus(orderNo, "Cancelled");
+            BindOrder(orderNo);
+        }
+
+        protected void btnReceive_Click(object sender, EventArgs e)
+        {
+            string orderNo = Request.QueryString["orderNo"];
+            orderDAL.UpdateStatus(orderNo, "Received");
+            BindOrder(orderNo);
+        }
+    }
+}

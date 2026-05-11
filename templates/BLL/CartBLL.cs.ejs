@@ -1,0 +1,33 @@
+<$ if (config.modules.shoppingCart) { $>
+using System.Data;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    public class CartBLL
+    {
+        private CartDAL dal = new CartDAL();
+
+        public DataTable GetCartItems(string sessionId, int? userId)
+        {
+            return dal.GetCartItems(sessionId, userId);
+        }
+
+        public bool AddToCart(CartItem item)
+        {
+            return dal.AddToCart(item);
+        }
+
+        public bool RemoveFromCart(int cartItemId)
+        {
+            return dal.RemoveFromCart(cartItemId);
+        }
+
+        public void MergeGuestCartToUser(string sessionId, int userId)
+        {
+            dal.MergeGuestCartToUser(sessionId, userId);
+        }
+    }
+}
+<$ } $>

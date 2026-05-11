@@ -1,0 +1,43 @@
+using System;
+using System.Data;
+using System.Text;
+using System.Web;
+
+namespace <$= projectName $>.Common
+{
+    /// <summary>
+    /// 使用 Excel 可识别的 HTML 表格格式导出数据，避免依赖 Office 组件。
+    /// </summary>
+    public static class ExportHelper
+    {
+        public static void ExportDataTable(HttpResponse response, DataTable table, string fileName)
+        {
+            response.Clear();
+            response.Buffer = true;
+            response.Charset = "utf-8";
+            response.ContentEncoding = Encoding.UTF8;
+            response.ContentType = "application/vnd.ms-excel";
+            response.AddHeader("Content-Disposition", "attachment;filename=" + HttpUtility.UrlEncode(fileName, Encoding.UTF8));
+
+            var html = new StringBuilder();
+            html.Append("<table border='1'><thead><tr>");
+            foreach (DataColumn column in table.Columns)
+            {
+                html.Append("<th>").Append(HttpUtility.HtmlEncode(column.ColumnName)).Append("</th>");
+            }
+            html.Append("</tr></thead><tbody>");
+            foreach (DataRow row in table.Rows)
+            {
+                html.Append("<tr>");
+                foreach (DataColumn column in table.Columns)
+                {
+                    html.Append("<td>").Append(HttpUtility.HtmlEncode(Convert.ToString(row[column]))).Append("</td>");
+                }
+                html.Append("</tr>");
+            }
+            html.Append("</tbody></table>");
+            response.Write(html.ToString());
+            response.End();
+        }
+    }
+}

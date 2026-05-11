@@ -1,0 +1,170 @@
+using System;
+<$ if (config.modules.emailNotification) { $>
+using System.Collections.Generic;
+<$ } $>
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Common;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Orders : Page
+    {
+        private OrderBLL bll = new OrderBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private void BindGrid()
+        {
+            DataTable dt = bll.SearchOrders(txtSearch.Text.Trim(), GetCurrentMerchantId());
+            gvOrders.DataSource = dt;
+            gvOrders.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvOrders.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvOrders.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void gvOrders_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvOrders.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvOrders_RowCommand(object sender, GridViewCommandEventArgs e)
+        {
+            if (e.CommandName == "Ship")
+            {
+                if (!CanManageOrderById(Convert.ToInt32(e.CommandArgument))) return;
+                hfShipOrderId.Value = e.CommandArgument.ToString();
+                pnlShip.Visible = true;
+            }
+            else if (e.CommandName == "CancelOrder")
+            {
+                if (!CanManageOrderByNo(e.CommandArgument.ToString())) return;
+                bll.UpdateStatus(e.CommandArgument.ToString(), "Cancelled");
+                BindGrid();
+            }
+            else if (e.CommandName == "RefundOrder")
+            {
+                if (!CanManageOrderByNo(e.CommandArgument.ToString())) return;
+                bll.UpdateStatus(e.CommandArgument.ToString(), "Refunded");
+                BindGrid();
+            }
+            else if (e.CommandName == "CompleteOrder")
+            {
+                if (!CanManageOrderByNo(e.CommandArgument.ToString())) return;
+                bll.UpdateStatus(e.CommandArgument.ToString(), "Completed");
+                BindGrid();
+            }
+        }
+
+        protected void btnCancelShip_Click(object sender, EventArgs e)
+        {
+            pnlShip.Visible = false;
+        }
+
+        protected void btnConfirmShip_Click(object sender, EventArgs e)
+        {
+            int orderId = int.Parse(hfShipOrderId.Value);
+            if (!CanManageOrderById(orderId)) return;
+
+            string company = txtCompany.Text.Trim();
+            string trackingNo = txtTrackingNo.Text.Trim();
+            if (string.IsNullOrWhiteSpace(company) || string.IsNullOrWhiteSpace(trackingNo))
+            {
+                ScriptManager.RegisterStartupScript(this, GetType(), "shipRequired", "alert('发货必须填写物流公司和单号');", true);
+                return;
+            }
+
+            bll.ShipOrder(orderId, company, trackingNo);
+
+            pnlShip.Visible = false;
+<$ if (config.modules.emailNotification) { $>
+            SendShippingEmail(orderId, company, trackingNo);
+<$ } $>
+            BindGrid();
+        }
+
+<$ if (config.modules.emailNotification) { $>
+        private void SendShippingEmail(int orderId, string company, string trackingNo)
+        {
+            DataRow row = bll.GetOrderEmailInfo(orderId);
+            if (row == null) return;
+
+            string email = Convert.ToString(row["Email"]);
+            if (string.IsNullOrWhiteSpace(email)) return;
+
+            EmailBLL emailBLL = new EmailBLL();
+            emailBLL.SendTemplateEmail("ORDER_SHIPPED", email, new Dictionary<string, string>
+            {
+                { "OrderNo", Convert.ToString(row["OrderNo"]) },
+                { "TrackingCompany", company },
+                { "TrackingNumber", trackingNo }
+            });
+        }
+<$ } $>
+
+        /// <summary>
+        /// 商家操作订单前按商品归属进行二次校验，管理员不受限制。
+        /// </summary>
+        private bool CanManageOrderById(int orderId)
+        {
+<$ if (config.userSystem === 'three-types') { $>
+            if (Session["Role"] == null || Session["Role"].ToString() != "Merchant") return true;
+            return bll.MerchantCanManageOrderById(orderId, (int)Session["UserId"]);
+<$ } else { $>
+            return true;
+<$ } $>
+        }
+
+        /// <summary>
+        /// 通过订单号校验商家是否可操作该订单。
+        /// </summary>
+        private bool CanManageOrderByNo(string orderNo)
+        {
+<$ if (config.userSystem === 'three-types') { $>
+            if (Session["Role"] == null || Session["Role"].ToString() != "Merchant") return true;
+            return bll.MerchantCanManageOrderByNo(orderNo, (int)Session["UserId"]);
+<$ } else { $>
+            return true;
+<$ } $>
+        }
+
+        <$ if (config.modules.dataExport) { $>
+        protected void btnExport_Click(object sender, EventArgs e)
+        {
+            DataTable dt = bll.SearchOrders(txtSearch.Text.Trim(), GetCurrentMerchantId());
+            ExportHelper.ExportDataTable(Response, dt, "OrdersExport.xls");
+        }
+        <$ } $>
+
+        private int? GetCurrentMerchantId()
+        {
+<$ if (config.userSystem === 'three-types') { $>
+            if (Session["Role"] != null && Session["Role"].ToString() == "Merchant" && Session["UserId"] != null)
+            {
+                return (int)Session["UserId"];
+            }
+<$ } $>
+            return null;
+        }
+    }
+}

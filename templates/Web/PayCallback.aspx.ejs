@@ -1,0 +1,28 @@
+<%@ Page Title="支付结果" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="PayCallback.aspx.cs" Inherits="<$= projectName $>.Web.PayCallback" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .callback-container { max-width: 600px; margin: 60px auto; background: var(--white); padding: 40px; border-radius: var(--radius); box-shadow: var(--shadow); text-align: center; }
+        .success-icon { font-size: 5rem; color: #10B981; margin-bottom: 20px; }
+        .fail-icon { font-size: 5rem; color: #EF4444; margin-bottom: 20px; }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="callback-container">
+        <asp:Panel ID="pnlSuccess" runat="server" Visible="false">
+            <div class="success-icon">✓</div>
+            <h2>支付成功！</h2>
+            <p>您的订单号：<asp:Literal ID="litOrderNoSuccess" runat="server"></asp:Literal></p>
+            <p style="color: var(--text-light); margin: 20px 0;">我们将尽快为您安排发货。</p>
+            <a href="UserCenter.aspx" class="btn">查看我的订单</a>
+        </asp:Panel>
+        
+        <asp:Panel ID="pnlFail" runat="server" Visible="false">
+            <div class="fail-icon">✗</div>
+            <h2>支付失败或取消</h2>
+            <p>请重新尝试支付。</p>
+            <a href="UserCenter.aspx" class="btn btn-outline" style="margin-top: 20px;">返回用户中心</a>
+        </asp:Panel>
+    </div>
+</asp:Content>

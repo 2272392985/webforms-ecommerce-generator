@@ -1,0 +1,107 @@
+using System;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Categories : Page
+    {
+        private readonly CategoryBLL bll = new CategoryBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private void BindGrid()
+        {
+            gvCategories.DataSource = bll.SearchCategories(txtSearch.Text.Trim());
+            gvCategories.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvCategories.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvCategories.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnAdd_Click(object sender, EventArgs e)
+        {
+            string catName = txtNewCategory.Text.Trim();
+            if (string.IsNullOrEmpty(catName))
+            {
+                ShowMessage("请输入分类名称。", false);
+                return;
+            }
+
+            bll.AddCategory(new Category { CategoryName = catName });
+            txtNewCategory.Text = string.Empty;
+            ShowMessage("分类已添加。", true);
+            BindGrid();
+        }
+
+        protected void gvCategories_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvCategories.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvCategories_RowEditing(object sender, GridViewEditEventArgs e)
+        {
+            gvCategories.EditIndex = e.NewEditIndex;
+            BindGrid();
+        }
+
+        protected void gvCategories_RowCancelingEdit(object sender, GridViewCancelEditEventArgs e)
+        {
+            gvCategories.EditIndex = -1;
+            BindGrid();
+        }
+
+        protected void gvCategories_RowUpdating(object sender, GridViewUpdateEventArgs e)
+        {
+            int catId = Convert.ToInt32(gvCategories.DataKeys[e.RowIndex].Value);
+            TextBox txtCategoryName = gvCategories.Rows[e.RowIndex].Cells[1].Controls[0] as TextBox;
+            string catName = txtCategoryName == null ? string.Empty : txtCategoryName.Text.Trim();
+            if (string.IsNullOrEmpty(catName))
+            {
+                ShowMessage("分类名称不能为空。", false);
+                return;
+            }
+
+            bll.UpdateCategory(new Category { CategoryId = catId, CategoryName = catName });
+            gvCategories.EditIndex = -1;
+            ShowMessage("分类已保存。", true);
+            BindGrid();
+        }
+
+        protected void gvCategories_RowDeleting(object sender, GridViewDeleteEventArgs e)
+        {
+            int catId = Convert.ToInt32(gvCategories.DataKeys[e.RowIndex].Value);
+            int? deletedBy = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            bool success = bll.DeleteCategory(catId, deletedBy);
+            ShowMessage(success ? "分类已删除。" : "分类删除失败，请稍后重试。", success);
+            BindGrid();
+        }
+
+        private void ShowMessage(string message, bool success)
+        {
+            lblMessage.Text = message;
+            lblMessage.ForeColor = success ? System.Drawing.ColorTranslator.FromHtml("#059669") : System.Drawing.ColorTranslator.FromHtml("#DC2626");
+        }
+    }
+}

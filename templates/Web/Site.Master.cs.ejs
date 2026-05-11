@@ -1,0 +1,44 @@
+﻿using System;
+using System.Web.UI;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Site : MasterPage
+    {
+        private const string LegacyFooterTextMojibake = "<$= projectName $> 鍦ㄧ嚎鍟嗗煄";
+        private const string DefaultFooterText = "<$= projectName $> 在线商城";
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                try
+                {
+<$ if (config.database === 'sqlserver') { $>
+                    object val = <$= projectName $>.DAL.SqlHelper.ExecuteScalar(
+                        "SELECT SettingValue FROM SiteSettings WHERE SettingKey='FooterText' AND IsDeleted=0",
+                        new System.Data.SqlClient.SqlParameter("@Key", "FooterText"));
+<$ } else { $>
+                    object val = <$= projectName $>.DAL.SqlHelper.ExecuteScalar(
+                        "SELECT SettingValue FROM SiteSettings WHERE SettingKey='FooterText' AND IsDeleted=0",
+                        new MySql.Data.MySqlClient.MySqlParameter("@Key", "FooterText"));
+<$ } $>
+                    if (val != null && val != System.DBNull.Value)
+                    {
+                        litFooter.Text = NormalizeFooterText(val.ToString());
+                    }
+                }
+                catch { /* 忽略 */ }
+            }
+        }
+
+        private string NormalizeFooterText(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || string.Equals(value, LegacyFooterTextMojibake, StringComparison.Ordinal))
+            {
+                return DefaultFooterText;
+            }
+            return value;
+        }
+    }
+}

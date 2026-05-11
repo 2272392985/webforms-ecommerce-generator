@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <connectionStrings>
+<$ if (config.database === 'sqlserver') { $>
+    <add name="DefaultConnection" connectionString="Data Source=.;Initial Catalog=<$= projectName $>;Integrated Security=True" providerName="System.Data.SqlClient" />
+<$ } else { $>
+    <add name="DefaultConnection" connectionString="Server=localhost;Database=<$= projectName $>;Uid=root;Pwd=123456;charset=utf8mb4;" providerName="MySql.Data.MySqlClient" />
+<$ } $>
+  </connectionStrings>
+  <appSettings>
+<$ if (config.modules.emailNotification) { $>
+    <add key="SmtpHost" value="" />
+    <add key="SmtpPort" value="25" />
+    <add key="SmtpUser" value="" />
+    <add key="SmtpPassword" value="" />
+    <add key="SmtpFrom" value="no-reply@example.com" />
+    <add key="SmtpEnableSsl" value="false" />
+<$ } $>
+    <add key="AlipayGateway" value="https://openapi-sandbox.dl.alipaydev.com/gateway.do" />
+    <add key="AlipayAppId" value="" />
+    <add key="AlipayMerchantPrivateKeyXml" value="" />
+    <add key="AlipayPublicKeyXml" value="" />
+    <add key="AlipayNotifyUrl" value="" />
+    <add key="AlipayReturnUrl" value="" />
+  </appSettings>
+
+  <system.web>
+    <compilation debug="true" targetFramework="4.7.2" />
+    <httpRuntime targetFramework="4.7.2" />
+    <authentication mode="Forms">
+      <forms loginUrl="~/Login.aspx" timeout="2880" name=".<$= projectName.toUpperCase() $>AUTH" />
+    </authentication>
+    <membership defaultProvider="CustomMembershipProvider">
+      <providers>
+        <clear />
+        <add name="CustomMembershipProvider" type="<$= projectName $>.Web.CustomMembershipProvider, <$= projectName $>.Web" />
+      </providers>
+    </membership>
+    <authorization>
+      <allow users="*" />
+    </authorization>
+  </system.web>
+
+  <system.webServer>
+    <modules runAllManagedModulesForAllRequests="true" />
+  </system.webServer>
+<$ if (config.modules.signalRChat || config.database === 'mysql') { $>
+  <runtime>
+    <assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">
+<$ if (config.modules.signalRChat) { $>
+      <dependentAssembly>
+        <assemblyIdentity name="Microsoft.Owin" publicKeyToken="31bf3856ad364e35" culture="neutral" />
+        <bindingRedirect oldVersion="0.0.0.0-4.2.2.0" newVersion="4.2.2.0" />
+      </dependentAssembly>
+      <dependentAssembly>
+        <assemblyIdentity name="Microsoft.Owin.Security" publicKeyToken="31bf3856ad364e35" culture="neutral" />
+        <bindingRedirect oldVersion="0.0.0.0-4.2.2.0" newVersion="4.2.2.0" />
+      </dependentAssembly>
+      <dependentAssembly>
+        <assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />
+        <bindingRedirect oldVersion="0.0.0.0-13.0.0.0" newVersion="13.0.0.0" />
+      </dependentAssembly>
+<$ } $>
+<$ if (config.database === 'mysql') { $>
+      <dependentAssembly>
+        <assemblyIdentity name="System.Memory" publicKeyToken="cc7b13ffcd2ddd51" culture="neutral" />
+        <bindingRedirect oldVersion="0.0.0.0-4.0.1.2" newVersion="4.0.1.2" />
+      </dependentAssembly>
+      <dependentAssembly>
+        <assemblyIdentity name="System.Runtime.CompilerServices.Unsafe" publicKeyToken="b03f5f7f11d50a3a" culture="neutral" />
+        <bindingRedirect oldVersion="0.0.0.0-6.0.0.0" newVersion="6.0.0.0" />
+      </dependentAssembly>
+<$ } $>
+    </assemblyBinding>
+  </runtime>
+<$ } $>
+</configuration>

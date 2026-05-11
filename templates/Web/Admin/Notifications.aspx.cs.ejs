@@ -1,0 +1,80 @@
+using System;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+<$ if (config.architecture === 'three-layer') { $>
+using <$= projectName $>.BLL;
+<$ } else { $>
+using <$= projectName $>.DAL;
+<$ } $>
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Notifications : Page
+    {
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+            if (!IsPostBack) BindGrid();
+        }
+
+        private void BindGrid()
+        {
+            var dal = new NotificationDAL();
+            int userId = Convert.ToInt32(Session["UserId"]);
+            DataTable dt = dal.GetUserNotifications(userId, 200);
+            string keyword = txtSearch.Text.Trim().Replace("'", "''");
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                DataView view = dt.DefaultView;
+                view.RowFilter = string.Format("Title LIKE '%{0}%' OR Type LIKE '%{0}%'", keyword);
+                gvNotifications.DataSource = view;
+            }
+            else
+            {
+                gvNotifications.DataSource = dt;
+            }
+
+            gvNotifications.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvNotifications.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvNotifications.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void gvNotifications_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvNotifications.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvNotifications_RowDeleting(object sender, GridViewDeleteEventArgs e)
+        {
+            var dal = new NotificationDAL();
+            int notificationId = Convert.ToInt32(gvNotifications.DataKeys[e.RowIndex].Value);
+            int? deletedBy = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            bool success = dal.DeleteNotification(notificationId, deletedBy);
+            lblMessage.Text = success ? "通知已删除。" : "通知删除失败，请稍后重试。";
+            lblMessage.CssClass = success ? "message message-success" : "message message-error";
+            BindGrid();
+        }
+
+        protected void btnSendTest_Click(object sender, EventArgs e)
+        {
+            var dal = new NotificationDAL();
+            int userId = Convert.ToInt32(Session["UserId"]);
+            dal.Send(userId, "系统测试通知", "这是一条来自管理后台的测试通知。", "system", null);
+            BindGrid();
+        }
+    }
+}

@@ -1,0 +1,46 @@
+using System;
+using System.Web.UI;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Pay : Page
+    {
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                if (Request.QueryString["orderNo"] != null)
+                {
+                    litOrderNo.Text = Request.QueryString["orderNo"];
+                    litAmount.Text = Request.QueryString["amount"];
+                }
+            }
+        }
+
+        protected void btnMockPay_Click(object sender, EventArgs e)
+        {
+            // Simulate payment success and redirect to callback
+            string orderNo = litOrderNo.Text;
+            Response.Redirect($"PayCallback.aspx?orderNo={orderNo}&status=success");
+        }
+
+        <$ if (config.modules.payment === 'sandbox') { $>
+        protected void btnAlipaySandbox_Click(object sender, EventArgs e)
+        {
+            var service = new AlipaySandboxService();
+            if (!service.IsConfigured)
+            {
+                lblSandboxNotice.Text = "请先在 Web.config 中配置支付宝沙箱 AppId 和 XML 格式 RSA 私钥；未配置时可使用模拟支付。";
+                return;
+            }
+
+            string orderNo = litOrderNo.Text;
+            decimal amount;
+            decimal.TryParse(litAmount.Text, out amount);
+            Response.Clear();
+            Response.Write(service.BuildPaymentForm(orderNo, amount, "商城订单 " + orderNo));
+            Response.End();
+        }
+        <$ } $>
+    }
+}

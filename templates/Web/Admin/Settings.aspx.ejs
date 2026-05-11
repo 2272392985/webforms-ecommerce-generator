@@ -1,0 +1,67 @@
+<%@ Page Title="站点设置" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Settings.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Settings" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">站点设置</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card form-shell">
+        <div class="section-head">
+            <h3>全局配置</h3>
+            <p>集中管理站点名称、首页展示和后台分页策略。保存后，新生成页面会按这里的默认配置运行。</p>
+        </div>
+
+        <div class="form-section">
+            <h4>基础信息</h4>
+            <div class="form-grid form-grid-2">
+                <div class="form-group">
+                    <label>网站名称</label>
+                    <asp:TextBox ID="txtSiteName" runat="server" CssClass="form-control"></asp:TextBox>
+                </div>
+                <div class="form-group">
+                    <label>页脚文本</label>
+                    <asp:TextBox ID="txtFooter" runat="server" CssClass="form-control"></asp:TextBox>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>展示参数</h4>
+            <div class="form-grid form-grid-2">
+                <div class="form-group">
+                    <label>首页轮播图数量</label>
+                    <asp:TextBox ID="txtCarouselCount" runat="server" CssClass="form-control field-sm" TextMode="Number" min="0" max="10"></asp:TextBox>
+                    <div class="field-help">设为 0 则不显示轮播区域。最大 10 张，按排序取前 N 张。</div>
+                </div>
+                <div class="form-group">
+                    <label>每页默认条数</label>
+                    <asp:TextBox ID="txtPageSize" runat="server" CssClass="form-control field-sm" TextMode="Number" min="5" max="100"></asp:TextBox>
+                    <div class="field-help">建议设置在 10 - 30 之间，兼顾加载速度和浏览效率。</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-actions">
+            <asp:Button ID="btnReset" runat="server" Text="取消" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+            <asp:Button ID="btnSave" runat="server" Text="保存" CssClass="btn" OnClick="btnSave_Click" />
+        </div>
+        <asp:Label ID="lblMsg" runat="server" CssClass="message" style="margin-top:16px;"></asp:Label>
+    </div>
+
+    <style>
+        .form-shell { padding: 24px; }
+        .section-head { margin-bottom: 20px; }
+        .section-head h3 { margin: 0 0 8px; }
+        .section-head p { margin: 0; color: var(--text-light); line-height: 1.6; }
+        .form-section { padding-top: 18px; margin-top: 18px; border-top: 1px solid var(--border-color); }
+        .form-section:first-of-type { padding-top: 0; margin-top: 0; border-top: none; }
+        .form-section h4 { margin: 0 0 14px; font-size: 1rem; }
+        .form-grid { display: grid; gap: 18px; }
+        .form-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+        .field-sm { max-width: 180px; }
+        .field-help { margin-top: 6px; color: var(--text-light); font-size: 0.88rem; line-height: 1.5; }
+        .panel-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+        @media (max-width: 960px) {
+            .form-grid-2 { grid-template-columns: 1fr; }
+        }
+    </style>
+</asp:Content>

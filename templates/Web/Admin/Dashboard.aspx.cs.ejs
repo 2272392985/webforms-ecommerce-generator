@@ -1,0 +1,68 @@
+using System;
+using System.Data;
+using System.Text;
+using System.Web.UI;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Dashboard : Page
+    {
+        private ReportBLL reportBLL = new ReportBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                LoadSummary();
+<$ if (config.modules.dataCharts) { $>
+                LoadChartData();
+<$ } $>
+            }
+        }
+
+        /// <summary>
+        /// 加载后台概览统计。
+        /// </summary>
+        private void LoadSummary()
+        {
+            litTotalSales.Text = reportBLL.GetTotalSales().ToString("0.00");
+            litTodayOrders.Text = reportBLL.GetTodayOrders().ToString();
+            litNewUsers.Text = reportBLL.GetTodayNewUsers().ToString();
+            litTotalProducts.Text = reportBLL.GetTotalProducts().ToString();
+        }
+
+<$ if (config.modules.dataCharts) { $>
+        /// <summary>
+        /// 加载图表数据。
+        /// </summary>
+        private void LoadChartData()
+        {
+            DataTable sales = reportBLL.GetSalesTrendLast7Days();
+            DataTable categories = reportBLL.GetTopCategories();
+            litSalesLabels.Text = BuildJsArray(sales, "SaleDate", true);
+            litSalesData.Text = BuildJsArray(sales, "Amount", false);
+            litCategoryLabels.Text = BuildJsArray(categories, "CategoryName", true);
+            litCategoryData.Text = BuildJsArray(categories, "ProductCount", false);
+        }
+
+        private string BuildJsArray(DataTable table, string columnName, bool quote)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (DataRow row in table.Rows)
+            {
+                if (sb.Length > 0) sb.Append(",");
+                string value = row[columnName] == DBNull.Value ? string.Empty : row[columnName].ToString();
+                sb.Append(quote ? "'" + JsQuote(value) + "'" : value);
+            }
+
+            return sb.ToString();
+        }
+
+        private string JsQuote(string value)
+        {
+            return value.Replace("\\", "\\\\").Replace("'", "\\'");
+        }
+<$ } $>
+    }
+}

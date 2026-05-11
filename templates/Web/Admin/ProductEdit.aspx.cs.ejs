@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Text;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class ProductEdit : Page
+    {
+        private readonly ProductBLL productBLL = new ProductBLL();
+        private readonly CategoryBLL categoryBLL = new CategoryBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireBackOffice(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindCategories();
+                if (!string.IsNullOrEmpty(Request.QueryString["id"]))
+                {
+                    int productId;
+                    if (int.TryParse(Request.QueryString["id"], out productId))
+                    {
+                        LoadProduct(productId);
+                    }
+                }
+            }
+        }
+
+        private void BindCategories()
+        {
+            ddlCategory.DataSource = categoryBLL.GetAllCategories();
+            ddlCategory.DataTextField = "CategoryName";
+            ddlCategory.DataValueField = "CategoryId";
+            ddlCategory.DataBind();
+            ddlCategory.Items.Insert(0, new ListItem("请选择分类", ""));
+        }
+
+        private void LoadProduct(int productId)
+        {
+            Product p = productBLL.GetProductById(productId);
+            if (p == null) return;
+
+            if (!CanEditProduct(p))
+            {
+                Response.Redirect("Products.aspx");
+                return;
+            }
+
+            hfProductId.Value = p.ProductId.ToString();
+            txtProductName.Text = p.ProductName;
+            txtPrice.Text = p.Price.ToString("0.00");
+            txtStock.Text = p.Stock.ToString();
+            txtDescription.Text = p.Description;
+            if (ddlCategory.Items.FindByValue(p.CategoryId.ToString()) != null)
+            {
+                ddlCategory.SelectedValue = p.CategoryId.ToString();
+            }
+
+            pnlMedia.Visible = true;
+            BindMedia(productId);
+        }
+
+        private void BindMedia(int productId)
+        {
+            DataTable images = productBLL.GetProductImages(productId);
+            StringBuilder imageLines = new StringBuilder();
+            foreach (DataRow row in images.Rows)
+            {
+                imageLines.AppendLine(Convert.ToString(row["ImageUrl"]));
+            }
+            txtImageUrls.Text = imageLines.ToString().Trim();
+
+            DataTable skus = productBLL.GetProductSkus(productId);
+            StringBuilder skuLines = new StringBuilder();
+            foreach (DataRow row in skus.Rows)
+            {
+                skuLines.AppendLine(string.Format("{0}|{1:0.00}|{2}",
+                    row["SkuName"],
+                    Convert.ToDecimal(row["Price"]),
+                    Convert.ToInt32(row["Stock"])));
+            }
+            txtSkuLines.Text = skuLines.ToString().Trim();
+        }
+
+        protected void btnSave_Click(object sender, EventArgs e)
+        {
+            if (!Page.IsValid) return;
+
+            decimal price;
+            int stock;
+            int categoryId;
+            if (!decimal.TryParse(txtPrice.Text.Trim(), out price) || price < 0)
+            {
+                SetMessage("价格格式不正确。", false);
+                return;
+            }
+            if (!int.TryParse(txtStock.Text.Trim(), out stock) || stock < 0)
+            {
+                SetMessage("库存格式不正确。", false);
+                return;
+            }
+            if (!int.TryParse(ddlCategory.SelectedValue, out categoryId))
+            {
+                SetMessage("请选择商品分类。", false);
+                return;
+            }
+
+            Product p = new Product
+            {
+                ProductName = txtProductName.Text.Trim(),
+                Price = price,
+                Stock = stock,
+                Description = txtDescription.Text.Trim(),
+                CategoryId = categoryId
+<$ if (config.userSystem === 'three-types') { $>
+                , MerchantId = Session["Role"] != null && Session["Role"].ToString() == "Merchant" ? (int)Session["UserId"] : 0
+<$ } $>
+            };
+
+            bool success;
+            if (string.IsNullOrEmpty(hfProductId.Value))
+            {
+                success = productBLL.InsertProduct(p);
+            }
+            else
+            {
+                p.ProductId = int.Parse(hfProductId.Value);
+                Product existing = productBLL.GetProductById(p.ProductId);
+                if (existing == null || !CanEditProduct(existing))
+                {
+                    Response.Redirect("Products.aspx");
+                    return;
+                }
+                success = productBLL.UpdateProduct(p);
+            }
+
+            if (success)
+            {
+                Response.Redirect("Products.aspx");
+            }
+            else
+            {
+                SetMessage("保存失败，请稍后重试。", false);
+            }
+        }
+
+        protected void btnSaveMedia_Click(object sender, EventArgs e)
+        {
+            int productId;
+            if (!int.TryParse(hfProductId.Value, out productId))
+            {
+                SetMessage("请先保存商品基础信息。", false);
+                return;
+            }
+
+            Product existing = productBLL.GetProductById(productId);
+            if (existing == null || !CanEditProduct(existing))
+            {
+                Response.Redirect("Products.aspx");
+                return;
+            }
+
+            List<string> imageUrls = new List<string>();
+            foreach (string line in txtImageUrls.Text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+            {
+                string imageUrl = line.Trim();
+                if (!string.IsNullOrEmpty(imageUrl))
+                {
+                    imageUrls.Add(imageUrl);
+                }
+            }
+
+            List<Tuple<string, decimal, int>> skus;
+            if (!TryParseSkuLines(out skus))
+            {
+                return;
+            }
+
+            productBLL.ReplaceProductImages(productId, imageUrls);
+            productBLL.ReplaceProductSkus(productId, skus);
+            BindMedia(productId);
+            SetMessage("图片与规格已保存。", true);
+        }
+
+        private bool TryParseSkuLines(out List<Tuple<string, decimal, int>> skus)
+        {
+            skus = new List<Tuple<string, decimal, int>>();
+            foreach (string line in txtSkuLines.Text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+            {
+                string value = line.Trim();
+                if (string.IsNullOrEmpty(value)) continue;
+
+                string[] parts = value.Split('|');
+                decimal price;
+                int stock;
+                if (parts.Length != 3 ||
+                    string.IsNullOrWhiteSpace(parts[0]) ||
+                    !decimal.TryParse(parts[1], out price) ||
+                    !int.TryParse(parts[2], out stock) ||
+                    price < 0 ||
+                    stock < 0)
+                {
+                    SetMessage("SKU 格式不正确，请使用：规格名|价格|库存。", false);
+                    return false;
+                }
+                skus.Add(Tuple.Create(parts[0].Trim(), price, stock));
+            }
+            return true;
+        }
+
+        private void SetMessage(string text, bool success)
+        {
+            lblMessage.Text = text;
+            lblMessage.CssClass = success ? "message message-success" : "message message-error";
+        }
+
+        private bool CanEditProduct(Product product)
+        {
+<$ if (config.userSystem === 'three-types') { $>
+            return Session["Role"] == null ||
+                   Session["Role"].ToString() != "Merchant" ||
+                   product.MerchantId == (int)Session["UserId"];
+<$ } else { $>
+            return true;
+<$ } $>
+        }
+    }
+}

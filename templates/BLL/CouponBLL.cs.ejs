@@ -1,0 +1,48 @@
+<$ if (config.modules.coupons) { $>
+using System.Collections.Generic;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    public class CouponBLL
+    {
+        private CouponDAL dal = new CouponDAL();
+
+        public List<Coupon> GetAllCoupons()
+        {
+            return dal.GetAllCoupons();
+        }
+
+        public List<Coupon> SearchCoupons(string keyword)
+        {
+            return dal.SearchCoupons(keyword);
+        }
+
+        public Coupon GetCouponByCode(string code)
+        {
+            return dal.GetCouponByCode(code);
+        }
+
+        public bool AddCoupon(Coupon coupon)
+        {
+            return dal.InsertCoupon(coupon);
+        }
+
+        public bool UpdateCoupon(Coupon coupon)
+        {
+            return dal.UpdateCoupon(coupon);
+        }
+
+        public bool DeleteCoupon(int couponId)
+        {
+            return dal.DeleteCoupon(couponId);
+        }
+
+        public bool DeleteCoupon(int couponId, int? deletedBy)
+        {
+            return dal.DeleteCoupon(couponId, deletedBy);
+        }
+    }
+}
+<$ } $>

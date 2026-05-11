@@ -1,0 +1,140 @@
+<$ if (config.modules.emailNotification) { $>
+using System;
+using System.Collections.Generic;
+using System.Configuration;
+using System.Data;
+using System.Net;
+using System.Net.Mail;
+using <$= projectName $>.DAL;
+
+namespace <$= projectName $>.BLL
+{
+    /// <summary>
+    /// 邮件通知业务，支持 SMTP 发送、模板变量替换和发送日志。
+    /// </summary>
+    public class EmailBLL
+    {
+        private EmailDAL dal = new EmailDAL();
+
+        public bool SendEmail(string toEmail, string subject, string body)
+        {
+            if (string.IsNullOrWhiteSpace(toEmail))
+            {
+                return false;
+            }
+
+            try
+            {
+                string host = ConfigurationManager.AppSettings["SmtpHost"];
+                string from = ConfigurationManager.AppSettings["SmtpFrom"];
+                if (string.IsNullOrWhiteSpace(host))
+                {
+                    LogEmail(toEmail, subject, body, false, "SmtpHost is empty. Email was logged but not sent.");
+                    return false;
+                }
+
+                int port;
+                if (!int.TryParse(ConfigurationManager.AppSettings["SmtpPort"], out port))
+                {
+                    port = 25;
+                }
+
+                using (MailMessage mail = new MailMessage())
+                {
+                    mail.From = new MailAddress(string.IsNullOrWhiteSpace(from) ? "no-reply@example.com" : from);
+                    mail.To.Add(toEmail);
+                    mail.Subject = subject;
+                    mail.Body = body;
+                    mail.IsBodyHtml = true;
+
+                    using (SmtpClient smtp = new SmtpClient(host, port))
+                    {
+                        string user = ConfigurationManager.AppSettings["SmtpUser"];
+                        string password = ConfigurationManager.AppSettings["SmtpPassword"];
+                        bool enableSsl;
+                        bool.TryParse(ConfigurationManager.AppSettings["SmtpEnableSsl"], out enableSsl);
+                        smtp.EnableSsl = enableSsl;
+
+                        if (!string.IsNullOrWhiteSpace(user))
+                        {
+                            smtp.Credentials = new NetworkCredential(user, password);
+                        }
+
+                        smtp.Send(mail);
+                    }
+                }
+
+                LogEmail(toEmail, subject, body, true, null);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogEmail(toEmail, subject, body, false, ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 按模板编码发送邮件，模板中可使用 {Key} 形式的变量。
+        /// </summary>
+        public bool SendTemplateEmail(string templateCode, string toEmail, Dictionary<string, string> variables)
+        {
+            DataRow template = dal.GetTemplateByCode(templateCode);
+            if (template == null)
+            {
+                return SendEmail(toEmail, templateCode, string.Empty);
+            }
+
+            string subject = ApplyVariables(template["Subject"].ToString(), variables);
+            string body = ApplyVariables(template["Body"].ToString(), variables);
+            return SendEmail(toEmail, subject, body);
+        }
+
+        public DataTable SearchTemplates(string keyword)
+        {
+            return dal.SearchTemplates(keyword);
+        }
+
+        public DataRow GetTemplateById(int templateId)
+        {
+            return dal.GetTemplateById(templateId);
+        }
+
+        public bool SaveTemplate(int? templateId, string templateCode, string subject, string body)
+        {
+            if (string.IsNullOrWhiteSpace(templateCode) || string.IsNullOrWhiteSpace(subject))
+            {
+                return false;
+            }
+
+            return dal.SaveTemplate(templateId, templateCode.Trim(), subject.Trim(), body == null ? string.Empty : body.Trim());
+        }
+
+        public bool DeleteTemplate(int templateId)
+        {
+            return dal.DeleteTemplate(templateId);
+        }
+
+        public bool DeleteTemplate(int templateId, int? deletedBy)
+        {
+            return dal.DeleteTemplate(templateId, deletedBy);
+        }
+
+        private string ApplyVariables(string content, Dictionary<string, string> variables)
+        {
+            if (variables == null) return content;
+            foreach (KeyValuePair<string, string> item in variables)
+            {
+                content = content.Replace("{" + item.Key + "}", item.Value ?? string.Empty);
+            }
+
+            return content;
+        }
+
+        private void LogEmail(string toEmail, string subject, string body, bool isSuccess, string errorMessage)
+        {
+            dal.LogEmail(toEmail, subject, body, isSuccess, errorMessage);
+        }
+    }
+}
+<$ } $>

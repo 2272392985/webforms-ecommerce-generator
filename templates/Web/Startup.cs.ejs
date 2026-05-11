@@ -1,0 +1,17 @@
+<$ if (config.modules.signalRChat) { $>
+using Microsoft.Owin;
+using Owin;
+
+[assembly: OwinStartup(typeof(<$= projectName $>.Web.Startup))]
+
+namespace <$= projectName $>.Web
+{
+    public class Startup
+    {
+        public void Configuration(IAppBuilder app)
+        {
+            app.MapSignalR();
+        }
+    }
+}
+<$ } $>

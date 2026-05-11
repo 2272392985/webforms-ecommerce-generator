@@ -1,0 +1,212 @@
+<$ if (config.modules.coupons) { $>
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    public class CouponDAL
+    {
+        public List<Coupon> GetAllCoupons()
+        {
+            return SearchCoupons(null);
+        }
+
+        public List<Coupon> SearchCoupons(string keyword)
+        {
+            List<Coupon> list = new List<Coupon>();
+            string sql = "SELECT * FROM Coupons WHERE IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = null;
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND CouponCode LIKE @Keyword";
+                parameters = new SqlParameter[] { new SqlParameter("@Keyword", "%" + keyword.Trim().ToUpper() + "%") };
+            }
+<$ } else { $>
+            MySqlParameter[] parameters = null;
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND CouponCode LIKE @Keyword";
+                parameters = new MySqlParameter[] { new MySqlParameter("@Keyword", "%" + keyword.Trim().ToUpper() + "%") };
+            }
+<$ } $>
+            sql += " ORDER BY CouponId DESC";
+            using (DataTable dt = SqlHelper.ExecuteQuery(sql, parameters))
+            {
+                foreach (DataRow row in dt.Rows)
+                {
+                    list.Add(MapRow(row));
+                }
+            }
+            return list;
+        }
+
+        public Coupon GetCouponByCode(string code)
+        {
+            string sql = "SELECT * FROM Coupons WHERE CouponCode = @CouponCode AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@CouponCode", code) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@CouponCode", code) };
+<$ } $>
+            using (DataTable dt = SqlHelper.ExecuteQuery(sql, parameters))
+            {
+                if (dt.Rows.Count > 0)
+                {
+                    return MapRow(dt.Rows[0]);
+                }
+            }
+            return null;
+        }
+
+        public bool InsertCoupon(Coupon coupon)
+        {
+            string sql = "INSERT INTO Coupons (CouponCode, DiscountAmount, MinOrderAmount, ValidFrom, ValidTo) VALUES (@CouponCode, @DiscountAmount, @MinOrderAmount, @ValidFrom, @ValidTo)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@CouponCode", coupon.CouponCode),
+                new SqlParameter("@DiscountAmount", coupon.DiscountAmount),
+                new SqlParameter("@MinOrderAmount", coupon.MinOrderAmount),
+                new SqlParameter("@ValidFrom", coupon.ValidFrom),
+                new SqlParameter("@ValidTo", coupon.ValidTo)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@CouponCode", coupon.CouponCode),
+                new MySqlParameter("@DiscountAmount", coupon.DiscountAmount),
+                new MySqlParameter("@MinOrderAmount", coupon.MinOrderAmount),
+                new MySqlParameter("@ValidFrom", coupon.ValidFrom),
+                new MySqlParameter("@ValidTo", coupon.ValidTo)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        /// <summary>
+        /// 两层架构兼容入口。
+        /// </summary>
+        public bool AddCoupon(Coupon coupon)
+        {
+            return InsertCoupon(coupon);
+        }
+
+        public bool UpdateCoupon(Coupon coupon)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = @"UPDATE Coupons
+                           SET CouponCode = @CouponCode,
+                               DiscountAmount = @DiscountAmount,
+                               MinOrderAmount = @MinOrderAmount,
+                               ValidFrom = @ValidFrom,
+                               ValidTo = @ValidTo,
+                               ModifiedDate = GETDATE()
+                           WHERE CouponId = @CouponId AND IsDeleted = 0";
+            SqlParameter[] parameters = {
+                new SqlParameter("@CouponCode", coupon.CouponCode),
+                new SqlParameter("@DiscountAmount", coupon.DiscountAmount),
+                new SqlParameter("@MinOrderAmount", coupon.MinOrderAmount),
+                new SqlParameter("@ValidFrom", coupon.ValidFrom),
+                new SqlParameter("@ValidTo", coupon.ValidTo),
+                new SqlParameter("@CouponId", coupon.CouponId)
+            };
+<$ } else { $>
+            string sql = @"UPDATE Coupons
+                           SET CouponCode = @CouponCode,
+                               DiscountAmount = @DiscountAmount,
+                               MinOrderAmount = @MinOrderAmount,
+                               ValidFrom = @ValidFrom,
+                               ValidTo = @ValidTo,
+                               ModifiedDate = NOW()
+                           WHERE CouponId = @CouponId AND IsDeleted = 0";
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@CouponCode", coupon.CouponCode),
+                new MySqlParameter("@DiscountAmount", coupon.DiscountAmount),
+                new MySqlParameter("@MinOrderAmount", coupon.MinOrderAmount),
+                new MySqlParameter("@ValidFrom", coupon.ValidFrom),
+                new MySqlParameter("@ValidTo", coupon.ValidTo),
+                new MySqlParameter("@CouponId", coupon.CouponId)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteCoupon(int couponId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE Coupons SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE CouponId = @CouponId";
+            SqlParameter[] parameters = { new SqlParameter("@CouponId", couponId) };
+<$ } else { $>
+            string sql = "UPDATE Coupons SET IsDeleted = 1, ModifiedDate = NOW() WHERE CouponId = @CouponId";
+            MySqlParameter[] parameters = { new MySqlParameter("@CouponId", couponId) };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteCoupon(int couponId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT CouponCode FROM Coupons WHERE CouponId = @CouponId AND IsDeleted = 0",
+                    new SqlParameter("@CouponId", couponId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Coupons SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE CouponId = @CouponId AND IsDeleted = 0",
+                    new SqlParameter("@CouponId", couponId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "Coupons"),
+                    new SqlParameter("@RecordId", couponId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT CouponCode FROM Coupons WHERE CouponId = @CouponId AND IsDeleted = 0",
+                    new MySqlParameter("@CouponId", couponId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Coupons SET IsDeleted = 1, ModifiedDate = NOW() WHERE CouponId = @CouponId AND IsDeleted = 0",
+                    new MySqlParameter("@CouponId", couponId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "Coupons"),
+                    new MySqlParameter("@RecordId", couponId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteCoupon(couponId);
+<$ } $>
+        }
+
+        private Coupon MapRow(DataRow row)
+        {
+            return new Coupon
+            {
+                CouponId = Convert.ToInt32(row["CouponId"]),
+                CouponCode = row["CouponCode"].ToString(),
+                DiscountAmount = Convert.ToDecimal(row["DiscountAmount"]),
+                MinOrderAmount = Convert.ToDecimal(row["MinOrderAmount"]),
+                ValidFrom = Convert.ToDateTime(row["ValidFrom"]),
+                ValidTo = Convert.ToDateTime(row["ValidTo"]),
+                CreatedDate = Convert.ToDateTime(row["CreatedDate"]),
+                ModifiedDate = Convert.ToDateTime(row["ModifiedDate"]),
+                IsDeleted = Convert.ToBoolean(row["IsDeleted"])
+            };
+        }
+    }
+}
+<$ } $>

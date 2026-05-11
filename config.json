@@ -1,0 +1,26 @@
+{
+    "projectName": "FUzhuang_sqlserver",
+    "architecture": "two-layer",
+    "userSystem": "three-types",
+    "database": "sqlserver",
+    "seedTheme": "clothing-male",
+    "modules": {
+        "shoppingCart": true,
+        "homeCarousel": true,
+        "floorModules": true,
+        "signalRChat": true,
+        "productReviews": true,
+        "coupons": true,
+        "emailNotification": true,
+        "dataCharts": true,
+        "favorites": true,
+        "captcha": true,
+        "dataExport": true,
+        "browsingHistory": true,
+        "rememberMe": true,
+        "passwordEncryption": false,
+        "notificationCenter": true,
+        "recycleBin": true,
+        "payment": "mock"
+    }
+}

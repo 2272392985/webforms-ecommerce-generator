@@ -1,0 +1,170 @@
+<$ if (config.modules.homeCarousel) { $>
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    public class SlideDAL
+    {
+        public List<Slide> GetAllSlides()
+        {
+            return SearchSlides(null);
+        }
+
+        public List<Slide> SearchSlides(string keyword)
+        {
+            List<Slide> list = new List<Slide>();
+            string sql = "SELECT * FROM Slides WHERE IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = null;
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND (ImageUrl LIKE @Keyword OR LinkUrl LIKE @Keyword)";
+                parameters = new SqlParameter[] { new SqlParameter("@Keyword", "%" + keyword.Trim() + "%") };
+            }
+<$ } else { $>
+            MySqlParameter[] parameters = null;
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND (ImageUrl LIKE @Keyword OR LinkUrl LIKE @Keyword)";
+                parameters = new MySqlParameter[] { new MySqlParameter("@Keyword", "%" + keyword.Trim() + "%") };
+            }
+<$ } $>
+            sql += " ORDER BY SortOrder ASC, SlideId DESC";
+            using (DataTable dt = SqlHelper.ExecuteQuery(sql, parameters))
+            {
+                foreach (DataRow row in dt.Rows)
+                {
+                    list.Add(MapRow(row));
+                }
+            }
+            return list;
+        }
+
+        public bool InsertSlide(Slide slide)
+        {
+            string sql = "INSERT INTO Slides (ImageUrl, LinkUrl, SortOrder) VALUES (@ImageUrl, @LinkUrl, @SortOrder)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@ImageUrl", slide.ImageUrl),
+                new SqlParameter("@LinkUrl", (object)slide.LinkUrl ?? DBNull.Value),
+                new SqlParameter("@SortOrder", slide.SortOrder)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@ImageUrl", slide.ImageUrl),
+                new MySqlParameter("@LinkUrl", (object)slide.LinkUrl ?? DBNull.Value),
+                new MySqlParameter("@SortOrder", slide.SortOrder)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        /// <summary>
+        /// 两层架构兼容入口。
+        /// </summary>
+        public bool AddSlide(Slide slide)
+        {
+            return InsertSlide(slide);
+        }
+
+        public bool UpdateSlide(Slide slide)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE Slides SET ImageUrl = @ImageUrl, LinkUrl = @LinkUrl, SortOrder = @SortOrder, ModifiedDate = GETDATE() WHERE SlideId = @SlideId AND IsDeleted = 0";
+            SqlParameter[] parameters = {
+                new SqlParameter("@ImageUrl", slide.ImageUrl),
+                new SqlParameter("@LinkUrl", (object)slide.LinkUrl ?? DBNull.Value),
+                new SqlParameter("@SortOrder", slide.SortOrder),
+                new SqlParameter("@SlideId", slide.SlideId)
+            };
+<$ } else { $>
+            string sql = "UPDATE Slides SET ImageUrl = @ImageUrl, LinkUrl = @LinkUrl, SortOrder = @SortOrder, ModifiedDate = NOW() WHERE SlideId = @SlideId AND IsDeleted = 0";
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@ImageUrl", slide.ImageUrl),
+                new MySqlParameter("@LinkUrl", (object)slide.LinkUrl ?? DBNull.Value),
+                new MySqlParameter("@SortOrder", slide.SortOrder),
+                new MySqlParameter("@SlideId", slide.SlideId)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteSlide(int slideId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE Slides SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE SlideId = @SlideId";
+            SqlParameter[] parameters = { new SqlParameter("@SlideId", slideId) };
+<$ } else { $>
+            string sql = "UPDATE Slides SET IsDeleted = 1, ModifiedDate = NOW() WHERE SlideId = @SlideId";
+            MySqlParameter[] parameters = { new MySqlParameter("@SlideId", slideId) };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteSlide(int slideId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT TOP 1 ISNULL(LinkUrl, ImageUrl) FROM Slides WHERE SlideId = @SlideId AND IsDeleted = 0",
+                    new SqlParameter("@SlideId", slideId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Slides SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE SlideId = @SlideId AND IsDeleted = 0",
+                    new SqlParameter("@SlideId", slideId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "Slides"),
+                    new SqlParameter("@RecordId", slideId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT COALESCE(LinkUrl, ImageUrl) FROM Slides WHERE SlideId = @SlideId AND IsDeleted = 0",
+                    new MySqlParameter("@SlideId", slideId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Slides SET IsDeleted = 1, ModifiedDate = NOW() WHERE SlideId = @SlideId AND IsDeleted = 0",
+                    new MySqlParameter("@SlideId", slideId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "Slides"),
+                    new MySqlParameter("@RecordId", slideId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteSlide(slideId);
+<$ } $>
+        }
+
+        private Slide MapRow(DataRow row)
+        {
+            return new Slide
+            {
+                SlideId = Convert.ToInt32(row["SlideId"]),
+                ImageUrl = row["ImageUrl"].ToString(),
+                LinkUrl = row["LinkUrl"] == DBNull.Value ? null : row["LinkUrl"].ToString(),
+                SortOrder = Convert.ToInt32(row["SortOrder"]),
+                CreatedDate = Convert.ToDateTime(row["CreatedDate"]),
+                ModifiedDate = Convert.ToDateTime(row["ModifiedDate"]),
+                IsDeleted = Convert.ToBoolean(row["IsDeleted"])
+            };
+        }
+    }
+}
+<$ } $>

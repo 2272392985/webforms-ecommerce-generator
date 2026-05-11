@@ -1,0 +1,80 @@
+using System;
+<$ if (config.modules.emailNotification) { $>
+using System.Collections.Generic;
+<$ } $>
+using System.Web.UI;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class PayCallback : Page
+    {
+        private OrderBLL orderBLL = new OrderBLL();
+<$ if (config.modules.emailNotification) { $>
+        private EmailBLL emailBLL = new EmailBLL();
+<$ } $>
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                string orderNo = Request.QueryString["orderNo"];
+                string status = Request.QueryString["status"];
+<$ if (config.modules.payment === 'sandbox') { $>
+                var alipayService = new AlipaySandboxService();
+                bool alipayVerified = Request.QueryString["trade_status"] == "TRADE_SUCCESS" && alipayService.VerifyCallback(Request.QueryString);
+                if (alipayVerified)
+                {
+                    orderNo = Request.QueryString["out_trade_no"];
+                    status = "success";
+                }
+<$ } $>
+
+                if (status == "success" && !string.IsNullOrEmpty(orderNo))
+                {
+                    System.Data.DataRow beforePayRow = orderBLL.GetOrderByOrderNo(orderNo);
+                    bool alreadyPaid = beforePayRow != null && Convert.ToString(beforePayRow["Status"]) == "Paid";
+                    bool updated = alreadyPaid || orderBLL.PayOrder(orderNo);
+                    if (updated)
+                    {
+                        pnlSuccess.Visible = true;
+                        litOrderNoSuccess.Text = orderNo;
+
+                        System.Data.DataRow orderRow = orderBLL.GetOrderByOrderNo(orderNo);
+                        if (orderRow != null && !alreadyPaid)
+                        {
+                            int userId = Convert.ToInt32(orderRow["UserId"]);
+                            decimal total = Convert.ToDecimal(orderRow["TotalAmount"]);
+                            int pointsToReward = (int)Math.Floor(total);
+                            UserBLL userBLL = new UserBLL();
+                            if (pointsToReward > 0)
+                            {
+                                userBLL.AddPoints(userId, pointsToReward);
+                            }
+
+<$ if (config.modules.emailNotification) { $>
+                            User notifyUser = userBLL.GetUserById(userId);
+                            if (notifyUser != null && !string.IsNullOrWhiteSpace(notifyUser.Email))
+                            {
+                                emailBLL.SendTemplateEmail("ORDER_PAID", notifyUser.Email, new Dictionary<string, string>
+                                {
+                                    { "OrderNo", orderNo }
+                                });
+                            }
+<$ } $>
+                        }
+                    }
+                    else
+                    {
+                        pnlFail.Visible = true;
+                    }
+                }
+                else
+                {
+                    pnlFail.Visible = true;
+                }
+            }
+        }
+    }
+}

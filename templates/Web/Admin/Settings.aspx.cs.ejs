@@ -1,0 +1,81 @@
+﻿using System;
+using System.Web.UI;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Settings : Page
+    {
+        private const string LegacyFooterTextMojibake = "<$= projectName $> 鍦ㄧ嚎鍟嗗煄";
+        private const string DefaultFooterText = "<$= projectName $> 在线商城";
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+            if (!IsPostBack) LoadSettings();
+        }
+
+        private string GetSetting(string key, string def)
+        {
+            object v = <$= projectName $>.DAL.SqlHelper.ExecuteScalar(
+                "SELECT SettingValue FROM SiteSettings WHERE SettingKey=@K AND IsDeleted=0",
+<$ if (config.database === 'sqlserver') { $>
+                new System.Data.SqlClient.SqlParameter("@K", key));
+<$ } else { $>
+                new MySql.Data.MySqlClient.MySqlParameter("@K", key));
+<$ } $>
+            return v != null && v != DBNull.Value ? v.ToString() : def;
+        }
+
+        private void LoadSettings()
+        {
+            txtSiteName.Text = GetSetting("SiteName", "<$= projectName $>");
+            txtCarouselCount.Text = GetSetting("CarouselCount", "3");
+            txtFooter.Text = NormalizeFooterText(GetSetting("FooterText", DefaultFooterText));
+            txtPageSize.Text = GetSetting("PageSize", "10");
+        }
+
+        private string NormalizeFooterText(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || string.Equals(value, LegacyFooterTextMojibake, StringComparison.Ordinal))
+            {
+                return DefaultFooterText;
+            }
+            return value;
+        }
+
+        private void SetSetting(string key, string value)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string upsert = @"MERGE SiteSettings AS t
+                USING (SELECT @K AS SettingKey) AS s ON t.SettingKey=s.SettingKey AND t.IsDeleted=0
+                WHEN MATCHED THEN UPDATE SET SettingValue=@V, ModifiedDate=GETDATE()
+                WHEN NOT MATCHED THEN INSERT(SettingKey,SettingValue) VALUES(@K,@V);";
+            <$= projectName $>.DAL.SqlHelper.ExecuteNonQuery(upsert,
+                new System.Data.SqlClient.SqlParameter("@K", key),
+                new System.Data.SqlClient.SqlParameter("@V", value));
+<$ } else { $>
+            string sql = @"INSERT INTO SiteSettings (SettingKey, SettingValue) VALUES (@K, @V)
+                ON DUPLICATE KEY UPDATE SettingValue=@V, ModifiedDate=NOW()";
+            <$= projectName $>.DAL.SqlHelper.ExecuteNonQuery(sql,
+                new MySql.Data.MySqlClient.MySqlParameter("@K", key),
+                new MySql.Data.MySqlClient.MySqlParameter("@V", value));
+<$ } $>
+        }
+
+        protected void btnSave_Click(object sender, EventArgs e)
+        {
+            SetSetting("SiteName", txtSiteName.Text.Trim());
+            SetSetting("CarouselCount", txtCarouselCount.Text.Trim());
+            SetSetting("FooterText", NormalizeFooterText(txtFooter.Text.Trim()));
+            SetSetting("PageSize", txtPageSize.Text.Trim());
+            lblMsg.Text = "已保存";
+            lblMsg.CssClass = "message message-success";
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            LoadSettings();
+            lblMsg.Text = string.Empty;
+        }
+    }
+}

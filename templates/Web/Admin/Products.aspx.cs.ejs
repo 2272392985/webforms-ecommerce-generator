@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using System.IO;
+using System.Text;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Products : Page
+    {
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireBackOffice(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private ProductBLL productBLL = new ProductBLL();
+
+        private void BindGrid()
+        {
+            int? merchantId = null;
+<$ if (config.userSystem === 'three-types') { $>
+            if (Session["Role"] != null && Session["Role"].ToString() == "Merchant")
+            {
+                merchantId = (int)Session["UserId"];
+            }
+<$ } $>
+            List<Product> products = productBLL.GetAllProducts(merchantId);
+            string keyword = txtSearch.Text.Trim();
+            if (!string.IsNullOrEmpty(keyword))
+            {
+                products = products.FindAll(p => p.ProductName.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+            gvProducts.DataSource = products;
+            gvProducts.DataBind();
+            ShowPendingMessage();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvProducts.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvProducts.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void gvProducts_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvProducts.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvProducts_RowDeleting(object sender, GridViewDeleteEventArgs e)
+        {
+            int productId = Convert.ToInt32(gvProducts.DataKeys[e.RowIndex].Value);
+            int? deletedBy = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            bool success;
+<$ if (config.userSystem === 'three-types') { $>
+            if (Session["Role"] != null && Session["Role"].ToString() == "Merchant")
+            {
+                success = productBLL.DeleteProduct(productId, (int)Session["UserId"], deletedBy);
+                ViewState["ActionMessage"] = success ? "商品已删除。" : "商品删除失败，请稍后重试。";
+                ViewState["ActionSuccess"] = success;
+                BindGrid();
+                return;
+            }
+<$ } $>
+            success = productBLL.DeleteProduct(productId, deletedBy);
+            ViewState["ActionMessage"] = success ? "商品已删除。" : "商品删除失败，请稍后重试。";
+            ViewState["ActionSuccess"] = success;
+            BindGrid();
+        }
+
+        private void ShowPendingMessage()
+        {
+            object message = ViewState["ActionMessage"];
+            if (message == null)
+            {
+                return;
+            }
+
+            bool success = ViewState["ActionSuccess"] != null && Convert.ToBoolean(ViewState["ActionSuccess"]);
+            lblMessage.Text = message.ToString();
+            lblMessage.CssClass = success ? "message message-success" : "message message-error";
+            ViewState.Remove("ActionMessage");
+            ViewState.Remove("ActionSuccess");
+        }
+
+        <$ if (config.modules.dataExport) { $>
+        protected void btnExport_Click(object sender, EventArgs e)
+        {
+            Response.Clear();
+            Response.Buffer = true;
+            Response.AddHeader("content-disposition", "attachment;filename=ProductsExport.xls");
+            Response.Charset = "utf-8";
+            Response.ContentType = "application/vnd.ms-excel";
+            
+            using (StringWriter sw = new StringWriter())
+            {
+                HtmlTextWriter hw = new HtmlTextWriter(sw);
+                
+                // Temporarily disable paging for export
+                gvProducts.AllowPaging = false;
+                BindGrid();
+                
+                // Hide action column
+                if (gvProducts.Columns.Count > 0)
+                    gvProducts.Columns[gvProducts.Columns.Count - 1].Visible = false;
+
+                gvProducts.RenderControl(hw);
+                
+                // Revert
+                gvProducts.AllowPaging = true;
+                if (gvProducts.Columns.Count > 0)
+                    gvProducts.Columns[gvProducts.Columns.Count - 1].Visible = true;
+                
+                Response.Output.Write(sw.ToString());
+                Response.Flush();
+                Response.End();
+            }
+        }
+
+        // Required for rendering control inside Export
+        public override void VerifyRenderingInServerForm(Control control)
+        {
+        }
+        <$ } $>
+    }
+}

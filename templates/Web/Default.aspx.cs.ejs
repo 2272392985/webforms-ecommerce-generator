@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.Web.UI;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Default : Page
+    {
+        private ProductBLL productBLL = new ProductBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                BindData();
+            }
+        }
+
+        private void BindData()
+        {
+            <$ if (config.modules.homeCarousel) { $>
+            SlideBLL slideBLL = new SlideBLL();
+            var slides = slideBLL.GetAllSlides();
+            // 读取轮播图数量限制
+            int carouselCount = 3;
+            object cc = null;
+            try { cc = <$= projectName $>.DAL.SqlHelper.ExecuteScalar("SELECT SettingValue FROM SiteSettings WHERE SettingKey='CarouselCount' AND IsDeleted=0"<$ if (config.database === 'sqlserver') { $>, new System.Data.SqlClient.SqlParameter("@Key","CarouselCount")<$ } else { $>, new MySql.Data.MySqlClient.MySqlParameter("@Key","CarouselCount")<$ } $>); } catch {}
+            if (cc != null && cc != DBNull.Value) int.TryParse(cc.ToString(), out carouselCount);
+            if (carouselCount > 0 && slides != null && slides.Count > 0)
+            {
+                if (slides.Count > carouselCount) slides = slides.GetRange(0, carouselCount);
+                rptSlides.DataSource = slides;
+                rptSlides.DataBind();
+                pnlHeroStatic.Visible = false;
+            }
+            else
+            {
+                rptSlides.Visible = false;
+                pnlHeroStatic.Visible = true;
+            }
+            <$ } $>
+            <$ if (config.modules.floorModules) { $>
+            List<Product> products = productBLL.GetAllProducts();
+            if (products != null && products.Count > 0)
+            {
+                // Only take top 8 for homepage
+                if (products.Count > 8)
+                {
+                    products = products.GetRange(0, 8);
+                }
+                rptProducts.DataSource = products;
+                rptProducts.DataBind();
+                pnlNoProducts.Visible = false;
+            }
+            else
+            {
+                rptProducts.Visible = false;
+                pnlNoProducts.Visible = true;
+            }
+            <$ } $>
+        }
+
+        protected string GetProductImageUrl(object productIdValue, int width, int height)
+        {
+            int productId = Convert.ToInt32(productIdValue);
+            string imageUrl = productBLL.GetPrimaryImageUrl(productId);
+            if (!string.IsNullOrEmpty(imageUrl))
+            {
+                return ResolveUrl(imageUrl);
+            }
+            return string.Format("https://picsum.photos/seed/{0}/{1}/{2}", productId, width, height);
+        }
+    }
+}

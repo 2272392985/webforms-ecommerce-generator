@@ -1,0 +1,17 @@
+<$ if (config.modules.floorModules) { $>
+using System;
+
+namespace <$= projectName $>.Model
+{
+    public class FeaturedProduct
+    {
+        public int FeaturedId { get; set; }
+        public int ProductId { get; set; }
+        public string Type { get; set; }
+        public int SortOrder { get; set; }
+        public DateTime CreatedDate { get; set; }
+        public DateTime ModifiedDate { get; set; }
+        public bool IsDeleted { get; set; }
+    }
+}
+<$ } $>

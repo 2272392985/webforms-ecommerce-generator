@@ -1,0 +1,48 @@
+using System;
+
+namespace <$= projectName $>.Model
+{
+    /// <summary>
+    /// 销售历史记录（用于预测分析）。
+    /// </summary>
+    public class SalesRecord
+    {
+        public int RecordId { get; set; }
+        public int ProductId { get; set; }
+        public string ProductName { get; set; }
+        public int Quantity { get; set; }
+        public decimal Revenue { get; set; }
+        public DateTime SaleDate { get; set; }
+        public DateTime CreatedDate { get; set; }
+    }
+
+    /// <summary>
+    /// 商品销售汇总（按日聚合）。
+    /// </summary>
+    public class SalesSummary
+    {
+        public int ProductId { get; set; }
+        public string ProductName { get; set; }
+        public DateTime Date { get; set; }
+        public int TotalQuantity { get; set; }
+        public decimal TotalRevenue { get; set; }
+    }
+
+    /// <summary>
+    /// 预测结果。
+    /// </summary>
+    public class ForecastResult
+    {
+        public int ProductId { get; set; }
+        public string ProductName { get; set; }
+        public int CurrentStock { get; set; }
+        public double AvgDailySales { get; set; }
+        public double PredictedDailySales { get; set; }
+        public int PredictedNext7Days { get; set; }
+        public int PredictedNext30Days { get; set; }
+        public int SafetyStock { get; set; }
+        public int ReorderPoint { get; set; }
+        public int SuggestedReplenishment { get; set; }
+        public string Status { get; set; }
+    }
+}

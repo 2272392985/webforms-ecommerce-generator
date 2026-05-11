@@ -1,0 +1,47 @@
+<%@ Page Title="全部商品" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="ProductList.aspx.cs" Inherits="<$= projectName $>.Web.ProductList" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .page-header { background: var(--white); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 30px; }
+        .page-header h2 { color: var(--text-dark); margin: 0; }
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+        .product-card { background: var(--white); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); transition: transform 0.2s; text-align: center; padding: 20px; }
+        .product-card:hover { transform: translateY(-5px); }
+        .product-card img { max-width: 100%; height: 200px; object-fit: cover; margin-bottom: 15px; border-radius: 4px; }
+        .product-card h3 { font-size: 1.1rem; margin-bottom: 10px; color: var(--text-dark); }
+        .product-card .price { font-size: 1.25rem; color: var(--secondary-color); font-weight: bold; margin-bottom: 15px; }
+        .pager { margin-top: 40px; display: flex; justify-content: center; gap: 10px; }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="container">
+        <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <h2>全部商品</h2>
+            <div style="display: flex; gap: 10px;">
+                <asp:DropDownList ID="ddlCategories" runat="server" CssClass="form-control" Width="150px" AutoPostBack="true" OnSelectedIndexChanged="ddlCategories_SelectedIndexChanged">
+                    <asp:ListItem Text="所有分类" Value=""></asp:ListItem>
+                </asp:DropDownList>
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control" placeholder="搜索商品名称" Width="200px"></asp:TextBox>
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+            </div>
+        </div>
+
+        <div class="product-grid">
+            <asp:Repeater ID="rptProducts" runat="server">
+                <ItemTemplate>
+                    <div class="product-card">
+                        <img data-src='<%# GetProductImageUrl(Eval("ProductId"), 250, 200) %>' alt='<%# Eval("ProductName") %>' />
+                        <h3><%# Eval("ProductName") %></h3>
+                        <div class="price">￥<%# Eval("Price", "{0:F2}") %></div>
+                        <a href='ProductDetail.aspx?id=<%# Eval("ProductId") %>' class="btn">查看详情</a>
+                    </div>
+                </ItemTemplate>
+            </asp:Repeater>
+        </div>
+
+        <asp:Panel ID="pnlNoProducts" runat="server" Visible="false" style="text-align:center; padding: 50px 0; color: #666;">
+            <p>暂无商品数据。</p>
+        </asp:Panel>
+    </div>
+</asp:Content>

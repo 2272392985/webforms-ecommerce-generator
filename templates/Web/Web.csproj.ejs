@@ -1,0 +1,411 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProductVersion>
+    </ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{A1B2C3D4-E5F6-1234-5678-000000000001}</ProjectGuid>
+    <ProjectTypeGuids>{349c5851-65df-11da-9384-00065b846f21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}</ProjectTypeGuids>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace><$= projectName $>.Web</RootNamespace>
+    <AssemblyName><$= projectName $>.Web</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <UseIISExpress>true</UseIISExpress>
+    <Use64BitIISExpress />
+    <IISExpressSSLPort />
+    <IISExpressAnonymousAuthentication />
+    <IISExpressWindowsAuthentication />
+    <IISExpressUseClassicPipelineMode />
+    <UseGlobalApplicationHostFile />
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' Or '$(Configuration)|$(Platform)' == 'Debug|Any CPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' Or '$(Configuration)|$(Platform)' == 'Release|Any CPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Web.DynamicData" />
+    <Reference Include="System.Web.Entity" />
+    <Reference Include="System.Web.ApplicationServices" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Web.Services" />
+    <Reference Include="System.EnterpriseServices" />
+  </ItemGroup>
+<$ if (config.modules.signalRChat) { $>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNet.SignalR" Version="2.4.3" />
+    <PackageReference Include="Microsoft.AspNet.SignalR.Core" Version="2.4.3" />
+    <PackageReference Include="Microsoft.AspNet.SignalR.SystemWeb" Version="2.4.3" />
+    <PackageReference Include="Microsoft.Owin" Version="4.2.2" />
+    <PackageReference Include="Microsoft.Owin.Host.SystemWeb" Version="4.2.2" />
+    <PackageReference Include="Microsoft.Owin.Security" Version="4.2.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Owin" Version="1.0" />
+  </ItemGroup>
+<$ } $>
+<$ if (config.database === 'mysql') { $>
+  <ItemGroup>
+    <PackageReference Include="MySql.Data" Version="8.1.0" />
+  </ItemGroup>
+<$ } $>
+  <ItemGroup>
+    <Content Include="Default.aspx" />
+    <Content Include="Login.aspx" />
+<$ if (config.modules.shoppingCart) { $>
+    <Content Include="Cart.aspx" />
+<$ } $>
+    <Content Include="ProductList.aspx" />
+    <Content Include="ProductDetail.aspx" />
+    <Content Include="Admin\Admin.Master" />
+    <Content Include="Admin\Dashboard.aspx" />
+    <Content Include="Admin\Products.aspx" />
+    <Content Include="Admin\ProductEdit.aspx" />
+    <Content Include="Admin\Orders.aspx" />
+    <Content Include="Admin\Users.aspx" />
+    <Content Include="Admin\Categories.aspx" />
+<$ if (config.modules.homeCarousel) { $>
+    <Content Include="Admin\Slides.aspx" />
+<$ } $>
+<$ if (config.modules.coupons) { $>
+    <Content Include="Admin\Coupons.aspx" />
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+    <Content Include="Chat.aspx" />
+    <Content Include="Admin\Chats.aspx" />
+<$ } $>
+<$ if (config.modules.floorModules) { $>
+    <Content Include="Admin\FeaturedProducts.aspx" />
+<$ } $>
+<$ if (config.modules.emailNotification) { $>
+    <Content Include="Admin\EmailTemplates.aspx" />
+<$ } $>
+<$ if (config.modules.productReviews) { $>
+    <Content Include="Admin\Reviews.aspx" />
+<$ } $>
+    <Content Include="Checkout.aspx" />
+    <Content Include="Pay.aspx" />
+    <Content Include="PayCallback.aspx" />
+    <Content Include="UserCenter.aspx" />
+    <Content Include="Register.aspx" />
+    <Content Include="ForgotPassword.aspx" />
+    <Content Include="OrderDetail.aspx" />
+    <Content Include="Profile.aspx" />
+    <Content Include="Admin\Stocks.aspx" />
+    <Content Include="Admin\Forecast.aspx" />
+<$ if (config.modules.notificationCenter) { $>
+    <Content Include="Admin\Notifications.aspx" />
+<$ } $>
+<$ if (config.modules.recycleBin) { $>
+    <Content Include="Admin\RecycleBin.aspx" />
+<$ } $>
+    <Content Include="Admin\Settings.aspx" />
+<$ if (config.userSystem === 'three-types') { $>
+    <Content Include="MerchantApply.aspx" />
+    <Content Include="Admin\MerchantApplications.aspx" />
+<$ } $>
+    <Content Include="css\styles.css" />
+    <Content Include="js\main.js" />
+<$ if (config.database === 'sqlserver') { $>
+    <Content Include="App_Data\schema_sqlserver.sql" />
+<$ } else { $>
+    <Content Include="App_Data\schema_mysql.sql" />
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+    <Content Include="Scripts\jquery-3.7.1.min.js" />
+    <Content Include="Scripts\jquery.signalR-2.4.3.min.js" />
+<$ } $>
+<$ if (config.modules.dataCharts) { $>
+    <Content Include="Scripts\chart.min.js" />
+<$ } $>
+    <Content Include="Web.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Default.aspx.cs">
+      <DependentUpon>Default.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Login.aspx.cs">
+      <DependentUpon>Login.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Site.Master.cs">
+      <DependentUpon>Site.Master</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ if (config.modules.shoppingCart) { $>
+    <Compile Include="Cart.aspx.cs">
+      <DependentUpon>Cart.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ } $>
+    <Compile Include="ProductList.aspx.cs">
+      <DependentUpon>ProductList.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Orders.aspx.cs">
+      <DependentUpon>Orders.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Users.aspx.cs">
+      <DependentUpon>Users.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Categories.aspx.cs">
+      <DependentUpon>Categories.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ if (config.modules.homeCarousel) { $>
+    <Compile Include="Admin\Slides.aspx.cs">
+      <DependentUpon>Slides.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ } $>
+<$ if (config.modules.coupons) { $>
+    <Compile Include="Admin\Coupons.aspx.cs">
+      <DependentUpon>Coupons.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+    <Compile Include="Chat.aspx.cs">
+      <DependentUpon>Chat.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Chats.aspx.cs">
+      <DependentUpon>Chats.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ } $>
+<$ if (config.modules.floorModules) { $>
+    <Compile Include="Admin\FeaturedProducts.aspx.cs">
+      <DependentUpon>FeaturedProducts.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ } $>
+<$ if (config.modules.emailNotification) { $>
+    <Compile Include="Admin\EmailTemplates.aspx.cs">
+      <DependentUpon>EmailTemplates.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ if (config.architecture === 'two-layer') { $>
+    <Compile Include="EmailService.cs" />
+<$ } $>
+<$ } $>
+<$ if (config.modules.productReviews) { $>
+    <Compile Include="Admin\Reviews.aspx.cs">
+      <DependentUpon>Reviews.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ } $>
+    <Compile Include="ProductDetail.aspx.cs">
+      <DependentUpon>ProductDetail.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Admin.Master.cs">
+      <DependentUpon>Admin.Master</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\AdminPageGuard.cs" />
+    <Compile Include="Admin\Dashboard.aspx.cs">
+      <DependentUpon>Dashboard.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Products.aspx.cs">
+      <DependentUpon>Products.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\ProductEdit.aspx.cs">
+      <DependentUpon>ProductEdit.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Checkout.aspx.cs">
+      <DependentUpon>Checkout.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pay.aspx.cs">
+      <DependentUpon>Pay.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="PayCallback.aspx.cs">
+      <DependentUpon>PayCallback.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="UserCenter.aspx.cs">
+      <DependentUpon>UserCenter.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Register.aspx.cs">
+      <DependentUpon>Register.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="ForgotPassword.aspx.cs">
+      <DependentUpon>ForgotPassword.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="OrderDetail.aspx.cs">
+      <DependentUpon>OrderDetail.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Stocks.aspx.cs"><DependentUpon>Stocks.aspx</DependentUpon><SubType>ASPXCodeBehind</SubType></Compile>
+    <Compile Include="Admin\Forecast.aspx.cs"><DependentUpon>Forecast.aspx</DependentUpon><SubType>ASPXCodeBehind</SubType></Compile>
+<$ if (config.modules.notificationCenter) { $>
+    <Compile Include="Admin\Notifications.aspx.cs"><DependentUpon>Notifications.aspx</DependentUpon><SubType>ASPXCodeBehind</SubType></Compile>
+<$ } $>
+<$ if (config.modules.recycleBin) { $>
+    <Compile Include="Admin\RecycleBin.aspx.cs"><DependentUpon>RecycleBin.aspx</DependentUpon><SubType>ASPXCodeBehind</SubType></Compile>
+<$ } $>
+    <Compile Include="Admin\Settings.aspx.cs"><DependentUpon>Settings.aspx</DependentUpon><SubType>ASPXCodeBehind</SubType></Compile>
+    <Compile Include="Profile.aspx.cs"><DependentUpon>Profile.aspx</DependentUpon><SubType>ASPXCodeBehind</SubType></Compile>
+<$ if (config.userSystem === 'three-types') { $>
+    <Compile Include="MerchantApply.aspx.cs">
+      <DependentUpon>MerchantApply.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\MerchantApplications.aspx.cs">
+      <DependentUpon>MerchantApplications.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+<$ } $>
+    <Compile Include="CustomMembershipProvider.cs" />
+<$ if (config.modules.payment === 'sandbox') { $>
+    <Compile Include="AlipaySandboxService.cs" />
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+    <Compile Include="Startup.cs" />
+    <Compile Include="ChatHub.cs" />
+    <Compile Include="Chat.aspx.designer.cs"><DependentUpon>Chat.aspx</DependentUpon></Compile>
+<$ } $>
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Default.aspx.designer.cs"><DependentUpon>Default.aspx</DependentUpon></Compile>
+    <Compile Include="Login.aspx.designer.cs"><DependentUpon>Login.aspx</DependentUpon></Compile>
+<$ if (config.modules.shoppingCart) { $>
+    <Compile Include="Cart.aspx.designer.cs"><DependentUpon>Cart.aspx</DependentUpon></Compile>
+<$ } $>
+    <Compile Include="ProductDetail.aspx.designer.cs"><DependentUpon>ProductDetail.aspx</DependentUpon></Compile>
+    <Compile Include="ProductList.aspx.designer.cs"><DependentUpon>ProductList.aspx</DependentUpon></Compile>
+    <Compile Include="Checkout.aspx.designer.cs"><DependentUpon>Checkout.aspx</DependentUpon></Compile>
+    <Compile Include="Pay.aspx.designer.cs"><DependentUpon>Pay.aspx</DependentUpon></Compile>
+    <Compile Include="PayCallback.aspx.designer.cs"><DependentUpon>PayCallback.aspx</DependentUpon></Compile>
+    <Compile Include="UserCenter.aspx.designer.cs"><DependentUpon>UserCenter.aspx</DependentUpon></Compile>
+    <Compile Include="Register.aspx.designer.cs"><DependentUpon>Register.aspx</DependentUpon></Compile>
+    <Compile Include="ForgotPassword.aspx.designer.cs"><DependentUpon>ForgotPassword.aspx</DependentUpon></Compile>
+<$ if (config.userSystem === 'three-types') { $>
+    <Compile Include="MerchantApply.aspx.designer.cs"><DependentUpon>MerchantApply.aspx</DependentUpon></Compile>
+<$ } $>
+    <Compile Include="Site.Master.designer.cs"><DependentUpon>Site.Master</DependentUpon></Compile>
+    <Compile Include="Admin\Admin.Master.designer.cs"><DependentUpon>Admin.Master</DependentUpon></Compile>
+    <Compile Include="Admin\Dashboard.aspx.designer.cs"><DependentUpon>Dashboard.aspx</DependentUpon></Compile>
+    <Compile Include="Admin\Products.aspx.designer.cs"><DependentUpon>Products.aspx</DependentUpon></Compile>
+    <Compile Include="Admin\ProductEdit.aspx.designer.cs"><DependentUpon>ProductEdit.aspx</DependentUpon></Compile>
+    <Compile Include="Admin\Orders.aspx.designer.cs"><DependentUpon>Orders.aspx</DependentUpon></Compile>
+    <Compile Include="Admin\Users.aspx.designer.cs"><DependentUpon>Users.aspx</DependentUpon></Compile>
+    <Compile Include="Admin\Categories.aspx.designer.cs"><DependentUpon>Categories.aspx</DependentUpon></Compile>
+<$ if (config.modules.homeCarousel) { $>
+    <Compile Include="Admin\Slides.aspx.designer.cs"><DependentUpon>Slides.aspx</DependentUpon></Compile>
+<$ } $>
+<$ if (config.modules.coupons) { $>
+    <Compile Include="Admin\Coupons.aspx.designer.cs"><DependentUpon>Coupons.aspx</DependentUpon></Compile>
+<$ } $>
+<$ if (config.modules.signalRChat) { $>
+    <Compile Include="Admin\Chats.aspx.designer.cs"><DependentUpon>Chats.aspx</DependentUpon></Compile>
+<$ } $>
+<$ if (config.modules.floorModules) { $>
+    <Compile Include="Admin\FeaturedProducts.aspx.designer.cs"><DependentUpon>FeaturedProducts.aspx</DependentUpon></Compile>
+<$ } $>
+<$ if (config.modules.emailNotification) { $>
+    <Compile Include="Admin\EmailTemplates.aspx.designer.cs"><DependentUpon>EmailTemplates.aspx</DependentUpon></Compile>
+<$ } $>
+<$ if (config.modules.productReviews) { $>
+    <Compile Include="Admin\Reviews.aspx.designer.cs"><DependentUpon>Reviews.aspx</DependentUpon></Compile>
+<$ } $>
+<$ if (config.userSystem === 'three-types') { $>
+    <Compile Include="Admin\MerchantApplications.aspx.designer.cs"><DependentUpon>MerchantApplications.aspx</DependentUpon></Compile>
+<$ } $>
+    <Compile Include="Admin\Stocks.aspx.designer.cs"><DependentUpon>Stocks.aspx</DependentUpon></Compile>
+    <Compile Include="Admin\Forecast.aspx.designer.cs"><DependentUpon>Forecast.aspx</DependentUpon></Compile>
+<$ if (config.modules.notificationCenter) { $>
+    <Compile Include="Admin\Notifications.aspx.designer.cs"><DependentUpon>Notifications.aspx</DependentUpon></Compile>
+<$ } $>
+<$ if (config.modules.recycleBin) { $>
+    <Compile Include="Admin\RecycleBin.aspx.designer.cs"><DependentUpon>RecycleBin.aspx</DependentUpon></Compile>
+<$ } $>
+    <Compile Include="Admin\Settings.aspx.designer.cs"><DependentUpon>Settings.aspx</DependentUpon></Compile>
+    <Compile Include="OrderDetail.aspx.designer.cs"><DependentUpon>OrderDetail.aspx</DependentUpon></Compile>
+    <Compile Include="Profile.aspx.designer.cs"><DependentUpon>Profile.aspx</DependentUpon></Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Site.Master" />
+  </ItemGroup>
+  <ItemGroup>
+<$ if (config.architecture === 'three-layer') { $>
+    <ProjectReference Include="..\BLL\BLL.csproj">
+      <Project>{A1B2C3D4-E5F6-1234-5678-000000000002}</Project>
+      <Name>BLL</Name>
+    </ProjectReference>
+<$ } $>
+<$ if (config.architecture === 'two-layer') { $>
+    <ProjectReference Include="..\DAL\DAL.csproj">
+      <Project>{A1B2C3D4-E5F6-1234-5678-000000000003}</Project>
+      <Name>DAL</Name>
+    </ProjectReference>
+<$ } $>
+    <ProjectReference Include="..\Model\Model.csproj">
+      <Project>{A1B2C3D4-E5F6-1234-5678-000000000004}</Project>
+      <Name>Model</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Common\Common.csproj">
+      <Project>{A1B2C3D4-E5F6-1234-5678-000000000005}</Project>
+      <Name>Common</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+  <Import Project="$(VSToolsPath)\WebApplications\Microsoft.WebApplication.targets" Condition="'$(VSToolsPath)' != ''" />
+  <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v10.0\WebApplications\Microsoft.WebApplication.targets" Condition="false" />
+  <ProjectExtensions>
+    <VisualStudio>
+      <FlavorProperties GUID="{349c5851-65df-11da-9384-00065b846f21}">
+        <WebProjectProperties>
+          <UseIIS>True</UseIIS>
+          <AutoAssignPort>True</AutoAssignPort>
+          <DevelopmentServerPort>55555</DevelopmentServerPort>
+          <DevelopmentServerVPath>/</DevelopmentServerVPath>
+          <IISUrl>http://localhost:55555/</IISUrl>
+          <NTLMAuthentication>False</NTLMAuthentication>
+          <UseCustomServer>False</UseCustomServer>
+          <CustomServerUrl>
+          </CustomServerUrl>
+          <SaveServerSettingsInUserFile>False</SaveServerSettingsInUserFile>
+        </WebProjectProperties>
+      </FlavorProperties>
+    </VisualStudio>
+  </ProjectExtensions>
+</Project>

@@ -1,0 +1,43 @@
+<$ if (config.modules.homeCarousel) { $>
+using System.Collections.Generic;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    public class SlideBLL
+    {
+        private SlideDAL dal = new SlideDAL();
+
+        public List<Slide> GetAllSlides()
+        {
+            return dal.GetAllSlides();
+        }
+
+        public List<Slide> SearchSlides(string keyword)
+        {
+            return dal.SearchSlides(keyword);
+        }
+
+        public bool AddSlide(Slide slide)
+        {
+            return dal.InsertSlide(slide);
+        }
+
+        public bool UpdateSlide(Slide slide)
+        {
+            return dal.UpdateSlide(slide);
+        }
+
+        public bool DeleteSlide(int slideId)
+        {
+            return dal.DeleteSlide(slideId);
+        }
+
+        public bool DeleteSlide(int slideId, int? deletedBy)
+        {
+            return dal.DeleteSlide(slideId, deletedBy);
+        }
+    }
+}
+<$ } $>

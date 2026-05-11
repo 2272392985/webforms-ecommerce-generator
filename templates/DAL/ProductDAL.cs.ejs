@@ -1,0 +1,759 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    public class ProductDAL
+    {
+        public List<Product> GetAllProducts(int? merchantId = null)
+        {
+            List<Product> list = new List<Product>();
+            string sql = "SELECT * FROM Products WHERE IsDeleted = 0";
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                sql += " AND MerchantId = @MerchantId";
+            }
+<$ } $>
+            sql += " ORDER BY ProductId DESC";
+
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = null;
+            <$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue) parameters = new SqlParameter[] { new SqlParameter("@MerchantId", merchantId.Value) };
+            <$ } $>
+<$ } else { $>
+            MySqlParameter[] parameters = null;
+            <$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue) parameters = new MySqlParameter[] { new MySqlParameter("@MerchantId", merchantId.Value) };
+            <$ } $>
+<$ } $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, parameters);
+            foreach (DataRow row in dt.Rows)
+            {
+                list.Add(MapRowToProduct(row));
+            }
+            return list;
+        }
+
+        public Product GetProductById(int productId)
+        {
+            string sql = "SELECT * FROM Products WHERE ProductId = @ProductId AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@ProductId", productId) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@ProductId", productId) };
+<$ } $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, parameters);
+            if (dt.Rows.Count > 0)
+            {
+                return MapRowToProduct(dt.Rows[0]);
+            }
+            return null;
+        }
+
+        public DataTable GetProductSkus(int productId)
+        {
+            string sql = "SELECT * FROM ProductSkus WHERE ProductId = @ProductId AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@ProductId", productId) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@ProductId", productId) };
+<$ } $>
+            return SqlHelper.ExecuteDataTable(sql, parameters);
+        }
+
+        public DataTable GetProductImages(int productId)
+        {
+            string sql = "SELECT * FROM ProductImages WHERE ProductId = @ProductId AND IsDeleted = 0 ORDER BY SortOrder, ImageId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@ProductId", productId) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@ProductId", productId) };
+<$ } $>
+            return SqlHelper.ExecuteDataTable(sql, parameters);
+        }
+
+        public string GetPrimaryImageUrl(int productId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "SELECT TOP 1 ImageUrl FROM ProductImages WHERE ProductId = @ProductId AND IsDeleted = 0 ORDER BY SortOrder, ImageId";
+            object result = SqlHelper.ExecuteScalar(sql, new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            string sql = "SELECT ImageUrl FROM ProductImages WHERE ProductId = @ProductId AND IsDeleted = 0 ORDER BY SortOrder, ImageId LIMIT 1";
+            object result = SqlHelper.ExecuteScalar(sql, new MySqlParameter("@ProductId", productId));
+<$ } $>
+            return result == null || result == DBNull.Value ? string.Empty : result.ToString();
+        }
+
+        public void ReplaceProductImages(int productId, IEnumerable<string> imageUrls)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery("UPDATE ProductImages SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE ProductId = @ProductId", new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery("UPDATE ProductImages SET IsDeleted = 1, ModifiedDate = NOW() WHERE ProductId = @ProductId", new MySqlParameter("@ProductId", productId));
+<$ } $>
+            int sortOrder = 0;
+            foreach (string rawUrl in imageUrls)
+            {
+                string imageUrl = (rawUrl ?? string.Empty).Trim();
+                if (string.IsNullOrEmpty(imageUrl)) continue;
+<$ if (config.database === 'sqlserver') { $>
+                SqlHelper.ExecuteNonQuery(
+                    "INSERT INTO ProductImages (ProductId, ImageUrl, SortOrder) VALUES (@ProductId, @ImageUrl, @SortOrder)",
+                    new SqlParameter("@ProductId", productId),
+                    new SqlParameter("@ImageUrl", imageUrl),
+                    new SqlParameter("@SortOrder", sortOrder++));
+<$ } else { $>
+                SqlHelper.ExecuteNonQuery(
+                    "INSERT INTO ProductImages (ProductId, ImageUrl, SortOrder) VALUES (@ProductId, @ImageUrl, @SortOrder)",
+                    new MySqlParameter("@ProductId", productId),
+                    new MySqlParameter("@ImageUrl", imageUrl),
+                    new MySqlParameter("@SortOrder", sortOrder++));
+<$ } $>
+            }
+        }
+
+        public void ReplaceProductSkus(int productId, IEnumerable<Tuple<string, decimal, int>> skus)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery("UPDATE ProductSkus SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE ProductId = @ProductId", new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery("UPDATE ProductSkus SET IsDeleted = 1, ModifiedDate = NOW() WHERE ProductId = @ProductId", new MySqlParameter("@ProductId", productId));
+<$ } $>
+            foreach (Tuple<string, decimal, int> sku in skus)
+            {
+                if (sku == null || string.IsNullOrWhiteSpace(sku.Item1)) continue;
+<$ if (config.database === 'sqlserver') { $>
+                SqlHelper.ExecuteNonQuery(
+                    "INSERT INTO ProductSkus (ProductId, SkuName, Price, Stock) VALUES (@ProductId, @SkuName, @Price, @Stock)",
+                    new SqlParameter("@ProductId", productId),
+                    new SqlParameter("@SkuName", sku.Item1.Trim()),
+                    new SqlParameter("@Price", sku.Item2),
+                    new SqlParameter("@Stock", sku.Item3));
+<$ } else { $>
+                SqlHelper.ExecuteNonQuery(
+                    "INSERT INTO ProductSkus (ProductId, SkuName, Price, Stock) VALUES (@ProductId, @SkuName, @Price, @Stock)",
+                    new MySqlParameter("@ProductId", productId),
+                    new MySqlParameter("@SkuName", sku.Item1.Trim()),
+                    new MySqlParameter("@Price", sku.Item2),
+                    new MySqlParameter("@Stock", sku.Item3));
+<$ } $>
+            }
+        }
+
+        public bool InsertProduct(Product product)
+        {
+<$ if (config.userSystem === 'three-types') { $>
+            string sql = @"INSERT INTO Products (CategoryId, ProductName, Description, Price, Stock, MerchantId) 
+                           VALUES (@CategoryId, @ProductName, @Description, @Price, @Stock, @MerchantId)";
+<$ } else { $>
+            string sql = @"INSERT INTO Products (CategoryId, ProductName, Description, Price, Stock) 
+                           VALUES (@CategoryId, @ProductName, @Description, @Price, @Stock)";
+<$ } $>
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@CategoryId", product.CategoryId),
+                new SqlParameter("@ProductName", product.ProductName),
+                new SqlParameter("@Description", (object)product.Description ?? DBNull.Value),
+                new SqlParameter("@Price", product.Price),
+                new SqlParameter("@Stock", product.Stock)
+<$ if (config.userSystem === 'three-types') { $>
+                , new SqlParameter("@MerchantId", product.MerchantId > 0 ? (object)product.MerchantId : DBNull.Value)
+<$ } $>
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@CategoryId", product.CategoryId),
+                new MySqlParameter("@ProductName", product.ProductName),
+                new MySqlParameter("@Description", (object)product.Description ?? DBNull.Value),
+                new MySqlParameter("@Price", product.Price),
+                new MySqlParameter("@Stock", product.Stock)
+<$ if (config.userSystem === 'three-types') { $>
+                , new MySqlParameter("@MerchantId", product.MerchantId > 0 ? (object)product.MerchantId : DBNull.Value)
+<$ } $>
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool UpdateProduct(Product product)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = @"UPDATE Products SET CategoryId=@CategoryId, ProductName=@ProductName, 
+                           Description=@Description, Price=@Price, Stock=@Stock, ModifiedDate=GETDATE()
+                           WHERE ProductId=@ProductId";
+<$ } else { $>
+            string sql = @"UPDATE Products SET CategoryId=@CategoryId, ProductName=@ProductName, 
+                           Description=@Description, Price=@Price, Stock=@Stock, ModifiedDate=NOW()
+                           WHERE ProductId=@ProductId";
+<$ } $>
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@CategoryId", product.CategoryId),
+                new SqlParameter("@ProductName", product.ProductName),
+                new SqlParameter("@Description", (object)product.Description ?? DBNull.Value),
+                new SqlParameter("@Price", product.Price),
+                new SqlParameter("@Stock", product.Stock),
+                new SqlParameter("@ProductId", product.ProductId)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@CategoryId", product.CategoryId),
+                new MySqlParameter("@ProductName", product.ProductName),
+                new MySqlParameter("@Description", (object)product.Description ?? DBNull.Value),
+                new MySqlParameter("@Price", product.Price),
+                new MySqlParameter("@Stock", product.Stock),
+                new MySqlParameter("@ProductId", product.ProductId)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteProduct(int productId)
+        {
+            string sql = "UPDATE Products SET IsDeleted = 1 WHERE ProductId = @ProductId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@ProductId", productId) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@ProductId", productId) };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteProduct(int productId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT ProductName FROM Products WHERE ProductId = @ProductId AND IsDeleted = 0",
+                    new SqlParameter("@ProductId", productId));
+                if (summary == null || summary == DBNull.Value)
+                {
+                    return false;
+                }
+
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Products SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE ProductId = @ProductId AND IsDeleted = 0",
+                    new SqlParameter("@ProductId", productId));
+                if (affected <= 0)
+                {
+                    return false;
+                }
+
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "Products"),
+                    new SqlParameter("@RecordId", productId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT ProductName FROM Products WHERE ProductId = @ProductId AND IsDeleted = 0",
+                    new MySqlParameter("@ProductId", productId));
+                if (summary == null || summary == DBNull.Value)
+                {
+                    return false;
+                }
+
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Products SET IsDeleted = 1, ModifiedDate = NOW() WHERE ProductId = @ProductId AND IsDeleted = 0",
+                    new MySqlParameter("@ProductId", productId));
+                if (affected <= 0)
+                {
+                    return false;
+                }
+
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "Products"),
+                    new MySqlParameter("@RecordId", productId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteProduct(productId);
+<$ } $>
+        }
+
+<$ if (config.modules.floorModules) { $>
+        /// <summary>
+        /// 查询首页楼层榜单商品，支持按商品名称/ID和榜单类型筛选。
+        /// </summary>
+        public DataTable SearchFeaturedProducts(string keyword, string type)
+        {
+            string sql = @"SELECT f.*, p.ProductName
+                           FROM FeaturedProducts f
+                           INNER JOIN Products p ON f.ProductId = p.ProductId
+                           WHERE f.IsDeleted = 0 AND p.IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            List<SqlParameter> parameters = new List<SqlParameter>();
+<$ } else { $>
+            List<MySqlParameter> parameters = new List<MySqlParameter>();
+<$ } $>
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+<$ if (config.database === 'sqlserver') { $>
+                sql += " AND (p.ProductName LIKE @Keyword OR CAST(f.ProductId AS NVARCHAR(20)) LIKE @Keyword)";
+                parameters.Add(new SqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } else { $>
+                sql += " AND (p.ProductName LIKE @Keyword OR CAST(f.ProductId AS CHAR) LIKE @Keyword)";
+                parameters.Add(new MySqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } $>
+            }
+
+            if (!string.IsNullOrWhiteSpace(type))
+            {
+                sql += " AND f.Type = @Type";
+<$ if (config.database === 'sqlserver') { $>
+                parameters.Add(new SqlParameter("@Type", type.Trim()));
+<$ } else { $>
+                parameters.Add(new MySqlParameter("@Type", type.Trim()));
+<$ } $>
+            }
+
+            sql += " ORDER BY f.Type, f.SortOrder, f.FeaturedId DESC";
+            return SqlHelper.ExecuteQuery(sql, parameters.ToArray());
+        }
+
+        /// <summary>
+        /// 添加楼层榜单商品。
+        /// </summary>
+        public bool AddFeaturedProduct(int productId, string type, int sortOrder)
+        {
+            string sql = "INSERT INTO FeaturedProducts (ProductId, Type, SortOrder) VALUES (@ProductId, @Type, @SortOrder)";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@ProductId", productId),
+                new SqlParameter("@Type", type),
+                new SqlParameter("@SortOrder", sortOrder)) > 0;
+<$ } else { $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@ProductId", productId),
+                new MySqlParameter("@Type", type),
+                new MySqlParameter("@SortOrder", sortOrder)) > 0;
+<$ } $>
+        }
+
+        /// <summary>
+        /// 更新楼层榜单商品。
+        /// </summary>
+        public bool UpdateFeaturedProduct(int featuredId, int productId, string type, int sortOrder)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE FeaturedProducts SET ProductId = @ProductId, Type = @Type, SortOrder = @SortOrder, ModifiedDate = GETDATE() WHERE FeaturedId = @FeaturedId AND IsDeleted = 0";
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@ProductId", productId),
+                new SqlParameter("@Type", type),
+                new SqlParameter("@SortOrder", sortOrder),
+                new SqlParameter("@FeaturedId", featuredId)) > 0;
+<$ } else { $>
+            string sql = "UPDATE FeaturedProducts SET ProductId = @ProductId, Type = @Type, SortOrder = @SortOrder, ModifiedDate = NOW() WHERE FeaturedId = @FeaturedId AND IsDeleted = 0";
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@ProductId", productId),
+                new MySqlParameter("@Type", type),
+                new MySqlParameter("@SortOrder", sortOrder),
+                new MySqlParameter("@FeaturedId", featuredId)) > 0;
+<$ } $>
+        }
+
+        /// <summary>
+        /// 软删除楼层榜单商品。
+        /// </summary>
+        public bool DeleteFeaturedProduct(int featuredId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE FeaturedProducts SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE FeaturedId = @FeaturedId";
+            return SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@FeaturedId", featuredId)) > 0;
+<$ } else { $>
+            string sql = "UPDATE FeaturedProducts SET IsDeleted = 1, ModifiedDate = NOW() WHERE FeaturedId = @FeaturedId";
+            return SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@FeaturedId", featuredId)) > 0;
+<$ } $>
+        }
+
+        public bool DeleteFeaturedProduct(int featuredId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    @"SELECT TOP 1 p.ProductName + N' [' + f.Type + N']'
+                      FROM FeaturedProducts f
+                      INNER JOIN Products p ON f.ProductId = p.ProductId
+                      WHERE f.FeaturedId = @FeaturedId AND f.IsDeleted = 0",
+                    new SqlParameter("@FeaturedId", featuredId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE FeaturedProducts SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE FeaturedId = @FeaturedId AND IsDeleted = 0",
+                    new SqlParameter("@FeaturedId", featuredId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "FeaturedProducts"),
+                    new SqlParameter("@RecordId", featuredId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    @"SELECT CONCAT(p.ProductName, ' [', f.Type, ']')
+                      FROM FeaturedProducts f
+                      INNER JOIN Products p ON f.ProductId = p.ProductId
+                      WHERE f.FeaturedId = @FeaturedId AND f.IsDeleted = 0",
+                    new MySqlParameter("@FeaturedId", featuredId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE FeaturedProducts SET IsDeleted = 1, ModifiedDate = NOW() WHERE FeaturedId = @FeaturedId AND IsDeleted = 0",
+                    new MySqlParameter("@FeaturedId", featuredId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "FeaturedProducts"),
+                    new MySqlParameter("@RecordId", featuredId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteFeaturedProduct(featuredId);
+<$ } $>
+        }
+
+<$ } $>
+
+<$ if (config.modules.productReviews) { $>
+        public DataTable GetProductReviews(int productId)
+        {
+            string sql = @"SELECT r.*, u.Username
+                           FROM ProductReviews r
+                           INNER JOIN Users u ON r.UserId = u.UserId
+                           WHERE r.ProductId = @ProductId AND r.IsDeleted = 0
+                           ORDER BY r.CreatedDate DESC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteQuery(sql, new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            return SqlHelper.ExecuteQuery(sql, new MySqlParameter("@ProductId", productId));
+<$ } $>
+        }
+
+        public decimal? GetAverageRating(int productId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            object avg = SqlHelper.ExecuteScalar("SELECT AVG(CAST(Rating AS DECIMAL(18,2))) FROM ProductReviews WHERE ProductId=@ProductId AND IsDeleted=0", new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            object avg = SqlHelper.ExecuteScalar("SELECT AVG(Rating) FROM ProductReviews WHERE ProductId=@ProductId AND IsDeleted=0", new MySqlParameter("@ProductId", productId));
+<$ } $>
+            return avg == null || avg == DBNull.Value ? (decimal?)null : Convert.ToDecimal(avg);
+        }
+
+        public bool HasPurchased(int userId, int productId)
+        {
+            string sql = @"SELECT COUNT(1)
+                           FROM Orders o
+                           INNER JOIN OrderItems oi ON o.OrderId = oi.OrderId
+                           WHERE o.UserId = @UserId
+                             AND oi.ProductId = @ProductId
+                             AND o.Status IN ('Paid','Shipped','Received','Completed')";
+<$ if (config.database === 'sqlserver') { $>
+            object result = SqlHelper.ExecuteScalar(sql, new SqlParameter("@UserId", userId), new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            object result = SqlHelper.ExecuteScalar(sql, new MySqlParameter("@UserId", userId), new MySqlParameter("@ProductId", productId));
+<$ } $>
+            return result != null && result != DBNull.Value && Convert.ToInt32(result) > 0;
+        }
+
+        public bool AddReview(int productId, int userId, int rating, string comment)
+        {
+            string sql = "INSERT INTO ProductReviews (ProductId, UserId, Rating, Comment) VALUES (@ProductId, @UserId, @Rating, @Comment)";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@ProductId", productId),
+                new SqlParameter("@UserId", userId),
+                new SqlParameter("@Rating", rating),
+                new SqlParameter("@Comment", (object)comment ?? DBNull.Value)) > 0;
+<$ } else { $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@ProductId", productId),
+                new MySqlParameter("@UserId", userId),
+                new MySqlParameter("@Rating", rating),
+                new MySqlParameter("@Comment", (object)comment ?? DBNull.Value)) > 0;
+<$ } $>
+        }
+
+        public DataTable SearchReviews(int? merchantId, string keyword = null)
+        {
+            string sql = @"SELECT r.*, p.ProductName, u.Username
+                           FROM ProductReviews r
+                           INNER JOIN Products p ON r.ProductId = p.ProductId AND p.IsDeleted = 0
+                           INNER JOIN Users u ON r.UserId = u.UserId AND u.IsDeleted = 0
+                           WHERE r.IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            List<SqlParameter> parameters = new List<SqlParameter>();
+<$ } else { $>
+            List<MySqlParameter> parameters = new List<MySqlParameter>();
+<$ } $>
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                sql += " AND p.MerchantId = @MerchantId";
+<$ if (config.database === 'sqlserver') { $>
+                parameters.Add(new SqlParameter("@MerchantId", merchantId.Value));
+<$ } else { $>
+                parameters.Add(new MySqlParameter("@MerchantId", merchantId.Value));
+<$ } $>
+            }
+<$ } $>
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND (r.Comment LIKE @Keyword OR u.Username LIKE @Keyword)";
+<$ if (config.database === 'sqlserver') { $>
+                parameters.Add(new SqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } else { $>
+                parameters.Add(new MySqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } $>
+            }
+            sql += " ORDER BY r.CreatedDate DESC";
+            return SqlHelper.ExecuteQuery(sql, parameters.ToArray());
+        }
+
+        public bool ReplyReview(int reviewId, string reply, int? merchantId)
+        {
+            string sql = "UPDATE ProductReviews SET Reply=@Reply, ModifiedDate=<$= config.database === 'sqlserver' ? 'GETDATE()' : 'NOW()' $> WHERE ReviewId=@ReviewId";
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                sql += " AND ProductId IN (SELECT ProductId FROM Products WHERE MerchantId=@MerchantId)";
+            }
+<$ } $>
+<$ if (config.database === 'sqlserver') { $>
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                return SqlHelper.ExecuteNonQuery(sql,
+                    new SqlParameter("@Reply", reply),
+                    new SqlParameter("@ReviewId", reviewId),
+                    new SqlParameter("@MerchantId", merchantId.Value)) > 0;
+            }
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@Reply", reply),
+                new SqlParameter("@ReviewId", reviewId)) > 0;
+<$ } else { $>
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                return SqlHelper.ExecuteNonQuery(sql,
+                    new MySqlParameter("@Reply", reply),
+                    new MySqlParameter("@ReviewId", reviewId),
+                    new MySqlParameter("@MerchantId", merchantId.Value)) > 0;
+            }
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@Reply", reply),
+                new MySqlParameter("@ReviewId", reviewId)) > 0;
+<$ } $>
+        }
+
+        public bool DeleteReview(int reviewId, int? merchantId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                string summarySql = @"SELECT TOP 1 LEFT(ISNULL(r.Comment, ''), 120)
+                                      FROM ProductReviews r
+                                      INNER JOIN Products p ON r.ProductId = p.ProductId
+                                      WHERE r.ReviewId = @ReviewId AND r.IsDeleted = 0";
+                string deleteSql = "UPDATE ProductReviews SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE ReviewId = @ReviewId AND IsDeleted = 0";
+                List<SqlParameter> parameters = new List<SqlParameter> { new SqlParameter("@ReviewId", reviewId) };
+<$ if (config.userSystem === 'three-types') { $>
+                if (merchantId.HasValue)
+                {
+                    summarySql += " AND p.MerchantId = @MerchantId";
+                    deleteSql += " AND ProductId IN (SELECT ProductId FROM Products WHERE MerchantId = @MerchantId)";
+                    parameters.Add(new SqlParameter("@MerchantId", merchantId.Value));
+                }
+<$ } $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction, summarySql, parameters.ToArray());
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction, deleteSql, parameters.ToArray());
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "ProductReviews"),
+                    new SqlParameter("@RecordId", reviewId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                string summarySql = @"SELECT LEFT(IFNULL(r.Comment, ''), 120)
+                                      FROM ProductReviews r
+                                      INNER JOIN Products p ON r.ProductId = p.ProductId
+                                      WHERE r.ReviewId = @ReviewId AND r.IsDeleted = 0";
+                string deleteSql = "UPDATE ProductReviews SET IsDeleted = 1, ModifiedDate = NOW() WHERE ReviewId = @ReviewId AND IsDeleted = 0";
+                List<MySqlParameter> parameters = new List<MySqlParameter> { new MySqlParameter("@ReviewId", reviewId) };
+<$ if (config.userSystem === 'three-types') { $>
+                if (merchantId.HasValue)
+                {
+                    summarySql += " AND p.MerchantId = @MerchantId";
+                    deleteSql += " AND ProductId IN (SELECT ProductId FROM Products WHERE MerchantId = @MerchantId)";
+                    parameters.Add(new MySqlParameter("@MerchantId", merchantId.Value));
+                }
+<$ } $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction, summarySql, parameters.ToArray());
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction, deleteSql, parameters.ToArray());
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "ProductReviews"),
+                    new MySqlParameter("@RecordId", reviewId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            string sql = "UPDATE ProductReviews SET IsDeleted = 1, ModifiedDate = <$= config.database === 'sqlserver' ? 'GETDATE()' : 'NOW()' $> WHERE ReviewId = @ReviewId";
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                sql += " AND ProductId IN (SELECT ProductId FROM Products WHERE MerchantId = @MerchantId)";
+            }
+<$ } $>
+<$ if (config.database === 'sqlserver') { $>
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                return SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@ReviewId", reviewId), new SqlParameter("@MerchantId", merchantId.Value)) > 0;
+            }
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@ReviewId", reviewId)) > 0;
+<$ } else { $>
+<$ if (config.userSystem === 'three-types') { $>
+            if (merchantId.HasValue)
+            {
+                return SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@ReviewId", reviewId), new MySqlParameter("@MerchantId", merchantId.Value)) > 0;
+            }
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@ReviewId", reviewId)) > 0;
+<$ } $>
+<$ } $>
+        }
+<$ } $>
+
+<$ if (config.userSystem === 'three-types') { $>
+        /// <summary>
+        /// 商家删除商品时按 MerchantId 二次校验归属。
+        /// </summary>
+        public bool DeleteProduct(int productId, int merchantId)
+        {
+            string sql = "UPDATE Products SET IsDeleted = 1 WHERE ProductId = @ProductId AND MerchantId = @MerchantId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@ProductId", productId),
+                new SqlParameter("@MerchantId", merchantId)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@ProductId", productId),
+                new MySqlParameter("@MerchantId", merchantId)
+            };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool DeleteProduct(int productId, int merchantId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT ProductName FROM Products WHERE ProductId = @ProductId AND MerchantId = @MerchantId AND IsDeleted = 0",
+                    new SqlParameter("@ProductId", productId),
+                    new SqlParameter("@MerchantId", merchantId));
+                if (summary == null || summary == DBNull.Value)
+                {
+                    return false;
+                }
+
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Products SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE ProductId = @ProductId AND MerchantId = @MerchantId AND IsDeleted = 0",
+                    new SqlParameter("@ProductId", productId),
+                    new SqlParameter("@MerchantId", merchantId));
+                if (affected <= 0)
+                {
+                    return false;
+                }
+
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "Products"),
+                    new SqlParameter("@RecordId", productId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT ProductName FROM Products WHERE ProductId = @ProductId AND MerchantId = @MerchantId AND IsDeleted = 0",
+                    new MySqlParameter("@ProductId", productId),
+                    new MySqlParameter("@MerchantId", merchantId));
+                if (summary == null || summary == DBNull.Value)
+                {
+                    return false;
+                }
+
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Products SET IsDeleted = 1, ModifiedDate = NOW() WHERE ProductId = @ProductId AND MerchantId = @MerchantId AND IsDeleted = 0",
+                    new MySqlParameter("@ProductId", productId),
+                    new MySqlParameter("@MerchantId", merchantId));
+                if (affected <= 0)
+                {
+                    return false;
+                }
+
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "Products"),
+                    new MySqlParameter("@RecordId", productId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteProduct(productId, merchantId);
+<$ } $>
+        }
+<$ } $>
+
+        private Product MapRowToProduct(DataRow row)
+        {
+            return new Product
+            {
+                ProductId = Convert.ToInt32(row["ProductId"]),
+                CategoryId = Convert.ToInt32(row["CategoryId"]),
+                ProductName = row["ProductName"].ToString(),
+                Description = row["Description"] != DBNull.Value ? row["Description"].ToString() : null,
+                Price = Convert.ToDecimal(row["Price"]),
+                Stock = Convert.ToInt32(row["Stock"]),
+<$ if (config.userSystem === 'three-types') { $>
+                MerchantId = row["MerchantId"] == DBNull.Value ? 0 : Convert.ToInt32(row["MerchantId"]),
+<$ } $>
+                CreatedDate = Convert.ToDateTime(row["CreatedDate"])
+            };
+        }
+    }
+}

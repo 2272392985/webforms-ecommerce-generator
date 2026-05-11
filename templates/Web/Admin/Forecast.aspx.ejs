@@ -1,0 +1,147 @@
+<%@ Page Title="预测预警" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Forecast.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Forecast" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <script src="../Scripts/chart.min.js"></script>
+    <style>
+        .card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); padding: 25px; margin-bottom: 25px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.85rem; color: white; }
+        .badge-danger { background-color: #EF4444; }
+        .badge-warning { background-color: #F59E0B; }
+        .badge-ok { background-color: #10B981; }
+        .param-box { background: #F9FAFB; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+        .param-box dt { font-weight: 600; color: var(--text-dark); margin-bottom: 5px; }
+        .param-box dd { color: var(--text-light); margin-bottom: 12px; font-size: 0.9em; }
+        .chart-shell { position: relative; height: 320px; min-height: 320px; }
+        .chart-shell.chart-shell-sm { height: 260px; min-height: 260px; }
+        .chart-shell canvas { width: 100% !important; height: 100% !important; display: block; }
+        .panel-actions { display: flex; gap: 10px; justify-content: flex-end; }
+        @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="PageTitle" runat="server">
+    预测预警
+</asp:Content>
+
+<asp:Content ID="Content3" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card param-box">
+        <div class="toolbar" style="margin-bottom: 12px;">
+            <div class="toolbar-left">
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索商品名称或预警状态"></asp:TextBox>
+            </div>
+            <div class="toolbar-actions">
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+            </div>
+        </div>
+
+        <h3 style="margin-bottom: 12px;">预测参数说明</h3>
+        <dl>
+            <dt>历史数据窗口</dt><dd>基于最近 30 天订单数据计算日均销量</dd>
+            <dt>预测算法</dt><dd>指数平滑法(alpha=0.3) + 简单移动平均，双重校验</dd>
+            <dt>安全库存</dt><dd>基于历史销量标准差 × z-score(1.65, 95%服务水平) × sqrt(补货周期3天)</dd>
+            <dt>补货建议</dt><dd>补货点 = 日均预测销量 × 补货周期 + 安全库存；当库存低于补货点时建议补货</dd>
+        </dl>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h4 style="margin-bottom: 10px;">各商品预测销量概览</h4>
+            <div class="chart-shell">
+                <canvas id="chartPrediction"></canvas>
+            </div>
+        </div>
+        <div class="card">
+            <h4 style="margin-bottom: 10px;">库存状态分布</h4>
+            <div class="chart-shell chart-shell-sm">
+                <canvas id="chartStockPie"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-bottom: 15px;">预测明细</h3>
+        <asp:GridView ID="gvForecast" runat="server" AutoGenerateColumns="False" CssClass="table"
+            AllowPaging="True" PageSize="10" OnPageIndexChanging="gvForecast_PageIndexChanging"
+            EmptyDataText="暂无可预测数据（需要至少 1 天的销售记录）">
+            <Columns>
+                <asp:BoundField DataField="ProductName" HeaderText="商品" />
+                <asp:BoundField DataField="CurrentStock" HeaderText="当前库存" />
+                <asp:BoundField DataField="AvgDailySales" HeaderText="日均销量" />
+                <asp:BoundField DataField="PredictedDailySales" HeaderText="预测日销量" />
+                <asp:BoundField DataField="PredictedNext7Days" HeaderText="7天预测" />
+                <asp:BoundField DataField="SafetyStock" HeaderText="安全库存" />
+                <asp:BoundField DataField="ReorderPoint" HeaderText="补货点" />
+                <asp:TemplateField HeaderText="建议补货">
+                    <ItemTemplate>
+                        <span style='font-weight: bold; color: <%# Convert.ToInt32(Eval("SuggestedReplenishment")) > 0 ? "#EF4444" : "#10B981" %>;'>
+                            <%# Convert.ToInt32(Eval("SuggestedReplenishment")) > 0 ? Eval("SuggestedReplenishment").ToString() : "充足" %>
+                        </span>
+                    </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="状态">
+                    <ItemTemplate>
+                        <span class='badge badge-<%# Eval("Status").ToString() == "danger" ? "danger" : Eval("Status").ToString() == "warning" ? "warning" : "ok" %>'>
+                            <%# Eval("Status").ToString() == "danger" ? "危险" : Eval("Status").ToString() == "warning" ? "预警" : "正常" %>
+                        </span>
+                    </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnViewDetail" runat="server" CommandName="Detail" CommandArgument='<%# Eval("ProductId") %>'
+                                Text="查看趋势" CssClass="btn btn-sm btn-action-soft" OnClick="btnViewDetail_Click" CausesValidation="false" />
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+        </asp:GridView>
+    </div>
+
+    <asp:Panel ID="pnlDetail" runat="server" Visible="false" CssClass="card">
+        <h4 style="margin-bottom: 10px;"><asp:Literal ID="litDetailTitle" runat="server"></asp:Literal> - 近 30 天销量趋势</h4>
+        <div class="chart-shell chart-shell-sm">
+            <canvas id="chartDetail"></canvas>
+        </div>
+        <asp:HiddenField ID="hfDetailProductId" runat="server" />
+    </asp:Panel>
+
+    <script>
+        var ctxPred = document.getElementById('chartPrediction');
+        if (ctxPred) {
+            new Chart(ctxPred, {
+                type: 'bar',
+                data: {
+                    labels: [<asp:Literal ID="litChartLabels" runat="server"></asp:Literal>],
+                    datasets: [{
+                        label: '7天预测销量',
+                        data: [<asp:Literal ID="litChart7DayData" runat="server"></asp:Literal>],
+                        backgroundColor: '#8B5CF6'
+                    }, {
+                        label: '当前库存',
+                        data: [<asp:Literal ID="litChartStockData" runat="server"></asp:Literal>],
+                        backgroundColor: '#10B981'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        var ctxPie = document.getElementById('chartStockPie');
+        if (ctxPie) {
+            new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: [<asp:Literal ID="litPieLabels" runat="server"></asp:Literal>],
+                    datasets: [{
+                        data: [<asp:Literal ID="litPieData" runat="server"></asp:Literal>],
+                        backgroundColor: ['#EF4444', '#F59E0B', '#10B981']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+    </script>
+</asp:Content>

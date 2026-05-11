@@ -1,0 +1,100 @@
+<%@ Page Title="编辑商品" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="ProductEdit.aspx.cs" Inherits="<$= projectName $>.Web.Admin.ProductEdit" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">
+    编辑商品
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .form-shell { background: var(--white); padding: 24px; border-radius: var(--radius); box-shadow: var(--shadow); }
+        .section-head { margin-bottom: 20px; }
+        .section-head h3 { margin: 0 0 8px; }
+        .section-head p { margin: 0; color: var(--text-light); line-height: 1.6; }
+        .form-section { padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--border-color); }
+        .form-section:first-of-type { padding-top: 0; margin-top: 0; border-top: none; }
+        .form-section h4 { margin: 0 0 14px; font-size: 1rem; }
+        .form-grid { display: grid; gap: 18px; }
+        .form-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .form-group { margin-bottom: 0; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+        .field-help { color: var(--text-light); font-size: 0.88rem; margin-top: 6px; line-height: 1.5; }
+        .field-sm { max-width: 220px; }
+        .panel-actions { margin-top: 24px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+        .message { display: block; margin-top: 12px; }
+        .message-success { color: #059669; }
+        .message-error { color: #DC2626; }
+        .validator-note { margin-top: 6px; color: #DC2626; font-size: 0.88rem; display: block; }
+        @media (max-width: 960px) {
+            .form-grid-2 { grid-template-columns: 1fr; }
+        }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content3" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="form-shell">
+        <asp:HiddenField ID="hfProductId" runat="server" />
+
+        <div class="section-head">
+            <h3>商品信息</h3>
+            <p>先保存基础信息，再维护图片和 SKU 规格。这样能保证商品主数据和展示数据分步更新，操作更稳。</p>
+        </div>
+        
+        <div class="form-section">
+            <h4>基础资料</h4>
+            <div class="form-grid form-grid-2">
+                <div class="form-group">
+                    <label>商品名称</label>
+                    <asp:TextBox ID="txtProductName" runat="server" CssClass="form-control"></asp:TextBox>
+                    <asp:RequiredFieldValidator ID="rfvProductName" runat="server" ControlToValidate="txtProductName" ErrorMessage="请输入商品名称" Display="Dynamic" CssClass="validator-note"></asp:RequiredFieldValidator>
+                </div>
+
+                <div class="form-group">
+                    <label>商品分类</label>
+                    <asp:DropDownList ID="ddlCategory" runat="server" CssClass="form-control"></asp:DropDownList>
+                    <asp:RequiredFieldValidator ID="rfvCategory" runat="server" ControlToValidate="ddlCategory" InitialValue="" ErrorMessage="请选择商品分类" Display="Dynamic" CssClass="validator-note"></asp:RequiredFieldValidator>
+                </div>
+                
+                <div class="form-group">
+                    <label>价格</label>
+                    <asp:TextBox ID="txtPrice" runat="server" CssClass="form-control field-sm" TextMode="Number"></asp:TextBox>
+                    <asp:RequiredFieldValidator ID="rfvPrice" runat="server" ControlToValidate="txtPrice" ErrorMessage="请输入价格" Display="Dynamic" CssClass="validator-note"></asp:RequiredFieldValidator>
+                </div>
+                
+                <div class="form-group">
+                    <label>库存</label>
+                    <asp:TextBox ID="txtStock" runat="server" CssClass="form-control field-sm" TextMode="Number"></asp:TextBox>
+                    <asp:RequiredFieldValidator ID="rfvStock" runat="server" ControlToValidate="txtStock" ErrorMessage="请输入库存" Display="Dynamic" CssClass="validator-note"></asp:RequiredFieldValidator>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 18px;">
+                <label>商品描述</label>
+                <asp:TextBox ID="txtDescription" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="6"></asp:TextBox>
+            </div>
+
+            <div class="panel-actions">
+                <a href="Products.aspx" class="btn btn-outline">取消</a>
+                <asp:Button ID="btnSave" runat="server" Text="保存基础信息" CssClass="btn" OnClick="btnSave_Click" />
+            </div>
+        </div>
+
+        <asp:Panel ID="pnlMedia" runat="server" CssClass="form-section" Visible="false">
+            <h4>图片与规格</h4>
+            <div class="form-group">
+                <label>商品图片 URL</label>
+                <asp:TextBox ID="txtImageUrls" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="5"></asp:TextBox>
+                <div class="field-help">每行一个图片地址，第一张作为主图。支持本地上传目录地址或外部 CDN 地址。</div>
+            </div>
+            <div class="form-group" style="margin-top: 18px;">
+                <label>SKU 规格</label>
+                <asp:TextBox ID="txtSkuLines" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="6"></asp:TextBox>
+                <div class="field-help">每行一个规格，格式：规格名|价格|库存。示例：红色 XL|199.00|20。留空则使用商品基础价格和库存。</div>
+            </div>
+            <div class="panel-actions">
+                <asp:Button ID="btnSaveMedia" runat="server" Text="保存图片与规格" CssClass="btn" OnClick="btnSaveMedia_Click" CausesValidation="false" />
+            </div>
+        </asp:Panel>
+
+        <asp:Label ID="lblMessage" runat="server" CssClass="message"></asp:Label>
+    </div>
+</asp:Content>

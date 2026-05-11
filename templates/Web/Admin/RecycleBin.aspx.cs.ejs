@@ -1,0 +1,160 @@
+using System;
+using System.Data;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.DAL;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class RecycleBin : Page
+    {
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+            if (!IsPostBack) BindGrid();
+        }
+
+        private void BindGrid()
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = @"SELECT r.*, u.Username as DeletedByName
+                           FROM RecycleBin r LEFT JOIN Users u ON r.DeletedBy = u.UserId
+                           WHERE r.IsDeleted = 0 AND r.DeletedDate >= DATEADD(DAY, -30, GETDATE())
+                           ORDER BY r.DeletedDate DESC";
+<$ } else { $>
+            string sql = @"SELECT r.*, u.Username as DeletedByName
+                           FROM RecycleBin r LEFT JOIN Users u ON r.DeletedBy = u.UserId
+                           WHERE r.IsDeleted = 0 AND r.DeletedDate >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+                           ORDER BY r.DeletedDate DESC";
+<$ } $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql);
+            string keyword = txtSearch.Text.Trim().Replace("'", "''");
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                DataView view = dt.DefaultView;
+                view.RowFilter = string.Format("TableName LIKE '%{0}%' OR Convert(RecordId, 'System.String') LIKE '%{0}%' OR RecordSummary LIKE '%{0}%'", keyword);
+                gvRecycle.DataSource = view;
+            }
+            else
+            {
+                gvRecycle.DataSource = dt;
+            }
+
+            gvRecycle.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvRecycle.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvRecycle.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void gvRecycle_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvRecycle.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvRecycle_RowCommand(object sender, GridViewCommandEventArgs e)
+        {
+            string[] parts = e.CommandArgument.ToString().Split('|');
+            int recycleId = int.Parse(parts[0]);
+            string tableName = parts[1];
+            int recordId = int.Parse(parts[2]);
+<$ if (config.database === 'sqlserver') { $>
+            string nowFn = "GETDATE()";
+<$ } else { $>
+            string nowFn = "NOW()";
+<$ } $>
+
+            if (e.CommandName == "Restore")
+            {
+                string restoreSql = "UPDATE " + tableName + " SET IsDeleted = 0, ModifiedDate = " + nowFn + " WHERE " + GetIdColumn(tableName) + " = @Id";
+<$ if (config.database === 'sqlserver') { $>
+                SqlHelper.ExecuteNonQuery(restoreSql, new SqlParameter("@Id", recordId));
+                SqlHelper.ExecuteNonQuery("UPDATE RecycleBin SET IsDeleted = 1 WHERE RecycleId = @Id", new SqlParameter("@Id", recycleId));
+<$ } else { $>
+                SqlHelper.ExecuteNonQuery(restoreSql, new MySqlParameter("@Id", recordId));
+                SqlHelper.ExecuteNonQuery("UPDATE RecycleBin SET IsDeleted = 1 WHERE RecycleId = @Id", new MySqlParameter("@Id", recycleId));
+<$ } $>
+                lblMsg.Text = "已恢复";
+                lblMsg.CssClass = "message message-success";
+            }
+            else if (e.CommandName == "Purge")
+            {
+                string depMsg = CheckDependencies(tableName, recordId);
+                if (!string.IsNullOrEmpty(depMsg))
+                {
+                    lblMsg.Text = "无法删除：" + depMsg;
+                    lblMsg.CssClass = "message message-error";
+                }
+                else
+                {
+                    string deleteSql = "DELETE FROM " + tableName + " WHERE " + GetIdColumn(tableName) + " = @Id";
+<$ if (config.database === 'sqlserver') { $>
+                    SqlHelper.ExecuteNonQuery(deleteSql, new SqlParameter("@Id", recordId));
+                    SqlHelper.ExecuteNonQuery("UPDATE RecycleBin SET IsDeleted = 1 WHERE RecycleId = @Id", new SqlParameter("@Id", recycleId));
+<$ } else { $>
+                    SqlHelper.ExecuteNonQuery(deleteSql, new MySqlParameter("@Id", recordId));
+                    SqlHelper.ExecuteNonQuery("UPDATE RecycleBin SET IsDeleted = 1 WHERE RecycleId = @Id", new MySqlParameter("@Id", recycleId));
+<$ } $>
+                    lblMsg.Text = "已永久删除";
+                    lblMsg.CssClass = "message message-error";
+                }
+            }
+            BindGrid();
+        }
+
+        private string CheckDependencies(string tableName, int recordId)
+        {
+            var checks = new System.Collections.Generic.Dictionary<string, string[]> {
+                { "Users", new[] { "SELECT COUNT(1) FROM Orders WHERE UserId = @Id AND IsDeleted = 0", "该用户仍有未删除的订单" } },
+                { "Products", new[] { "SELECT COUNT(1) FROM OrderItems oi INNER JOIN Orders o ON oi.OrderId = o.OrderId WHERE oi.ProductId = @Id AND oi.IsDeleted = 0 AND o.IsDeleted = 0", "该商品存在于未删除的订单中" } },
+                { "Categories", new[] { "SELECT COUNT(1) FROM Products WHERE CategoryId = @Id AND IsDeleted = 0", "该分类下仍有未删除的商品" } },
+                { "Coupons", new[] { "SELECT COUNT(1) FROM OrderCoupons oc INNER JOIN Orders o ON oc.OrderId = o.OrderId WHERE oc.CouponId = @Id AND o.IsDeleted = 0", "该优惠券被未删除的订单使用" } }
+            };
+            if (checks.ContainsKey(tableName))
+            {
+                var check = checks[tableName];
+<$ if (config.database === 'sqlserver') { $>
+                object count = SqlHelper.ExecuteScalar(check[0], new SqlParameter("@Id", recordId));
+<$ } else { $>
+                object count = SqlHelper.ExecuteScalar(check[0], new MySqlParameter("@Id", recordId));
+<$ } $>
+                if (Convert.ToInt32(count) > 0) return check[1];
+            }
+            return null;
+        }
+
+        private string GetIdColumn(string tableName)
+        {
+            switch (tableName)
+            {
+                case "Users": return "UserId";
+                case "Products": return "ProductId";
+                case "Categories": return "CategoryId";
+                case "Orders": return "OrderId";
+                case "Coupons": return "CouponId";
+                case "Slides": return "SlideId";
+                case "FeaturedProducts": return "FeaturedId";
+                case "EmailTemplates": return "TemplateId";
+                case "Notifications": return "NotificationId";
+                case "ProductReviews": return "ReviewId";
+                default: return tableName.TrimEnd('s') + "Id";
+            }
+        }
+    }
+}

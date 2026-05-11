@@ -1,0 +1,150 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeBehind="Admin.master.cs" Inherits="<$= projectName $>.Web.Admin.Admin" %>
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head runat="server">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>后台管理 - <$= projectName $></title>
+    <link href="~/css/styles.css" rel="stylesheet" />
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body { background-color: var(--bg-color); }
+        #form1 { display: flex; min-height: 100vh; width: 100%; }
+        .sidebar { width: 250px; flex: 0 0 250px; background-color: var(--text-dark); color: var(--white); padding: 20px; box-sizing: border-box; min-height: 100vh; }
+        .sidebar h2 { margin-bottom: 30px; font-size: 1.5rem; text-align: center; }
+        .sidebar ul { list-style: none; padding: 0; }
+        .sidebar li { margin-bottom: 15px; }
+        .sidebar a { color: #D1D5DB; text-decoration: none; display: block; padding: 10px; border-radius: var(--radius); transition: background 0.2s; }
+        .sidebar a:hover, .sidebar a.active { background-color: #374151; color: var(--white); }
+        .main-content { flex: 1; min-width: 0; padding: 30px; background-color: var(--bg-color); overflow-y: auto; box-sizing: border-box; }
+        .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; background: var(--white); padding: 15px 20px; border-radius: var(--radius); box-shadow: var(--shadow); }
+        .toolbar { margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .toolbar-left { flex: 1 1 320px; }
+        .toolbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .toolbar-search { max-width: 360px; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top; }
+        .table th { padding: 12px 14px; background-color: #f9fafb; font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+        .table td { padding: 13px 14px; font-size: 0.94rem; line-height: 1.45; }
+        .pagination { margin-top: 18px; display: flex; justify-content: flex-end; }
+        .pagination td { padding: 0; border: none; }
+        .pagination a, .pagination span { padding: 8px 12px; margin-left: 5px; border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-dark); text-decoration: none; }
+        .pagination span { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+        .empty-row { padding: 24px; text-align: center; color: var(--text-light); }
+        .action-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .action-group .btn-sm { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; min-height: 38px; padding: 8px 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1.2; font-weight: 600; text-decoration: none; border: 1px solid transparent; white-space: nowrap; }
+        .action-group .btn-sm span { display: inline-block; }
+        .action-group .btn-action,
+        .action-group a.btn-action,
+        .action-group input.btn-action { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+        .action-group .btn-action:hover,
+        .action-group a.btn-action:hover,
+        .action-group input.btn-action:hover { background-color: #4338CA; border-color: #4338CA; color: #fff; }
+        .action-group .btn-action-soft,
+        .action-group a.btn-action-soft,
+        .action-group input.btn-action-soft { color: #3730A3; border-color: #C7D2FE; background-color: #EEF2FF; }
+        .action-group .btn-action-soft:hover,
+        .action-group a.btn-action-soft:hover,
+        .action-group input.btn-action-soft:hover { background-color: #E0E7FF; color: #312E81; border-color: #A5B4FC; }
+        .action-group .btn-danger-action,
+        .action-group a.btn-danger-action,
+        .action-group input.btn-danger-action { background-color: #fff; color: #EF4444; border-color: #FCA5A5; }
+        .action-group .btn-danger-action:hover,
+        .action-group a.btn-danger-action:hover,
+        .action-group input.btn-danger-action:hover { background-color: #EF4444; color: #fff; border-color: #EF4444; }
+        .form-shell { padding: 24px; }
+        .section-head { margin-bottom: 20px; }
+        .section-head h3 { margin: 0 0 8px; }
+        .section-head p { margin: 0; color: var(--text-light); line-height: 1.6; }
+        .form-section { padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--border-color); }
+        .form-section:first-of-type { padding-top: 0; margin-top: 0; border-top: none; }
+        .form-section h4 { margin: 0 0 14px; font-size: 1rem; }
+        .form-grid { display: grid; gap: 18px; }
+        .form-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .form-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .form-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .form-group { margin-bottom: 0; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+        .field-help { margin-top: 6px; color: var(--text-light); font-size: 0.88rem; line-height: 1.5; }
+        .field-sm { max-width: 220px; }
+        .panel-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 24px; }
+        .message { display: block; margin-top: 12px; }
+        .message-success { color: #059669; }
+        .message-error { color: #DC2626; }
+        @media (max-width: 960px) {
+            #form1 { flex-direction: column; }
+            .sidebar { width: 100%; min-height: auto; }
+            .main-content { padding: 20px; }
+            .admin-header { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .form-grid-2, .form-grid-3, .form-grid-4 { grid-template-columns: 1fr; }
+        }
+    </style>
+    <asp:ContentPlaceHolder ID="HeadContent" runat="server"></asp:ContentPlaceHolder>
+</head>
+<body>
+    <form id="form1" runat="server">
+        <aside class="sidebar">
+            <h2>管理中心</h2>
+            <ul>
+                <li><a href="Dashboard.aspx">仪表盘</a></li>
+                <li><a href="Forecast.aspx">预测预警</a></li>
+                <% if (Session["Role"] != null && Session["Role"].ToString() == "Admin") { %>
+                <li><a href="Settings.aspx">站点设置</a></li>
+                <% } %>
+                <li><a href="Products.aspx">商品管理</a></li>
+                <% if (Session["Role"] != null && Session["Role"].ToString() == "Admin") { %>
+                <li><a href="Categories.aspx">分类管理</a></li>
+                <% } %>
+                <li><a href="Orders.aspx">订单管理</a></li>
+                <li><a href="Stocks.aspx">库存监控</a></li>
+                <% if (Session["Role"] != null && Session["Role"].ToString() == "Admin") { %>
+                <li><a href="Users.aspx">用户管理</a></li>
+                <$ if (config.modules.notificationCenter) { $>
+                <li><a href="Notifications.aspx">通知中心</a></li>
+                <$ } $>
+                <$ if (config.modules.recycleBin) { $>
+                <li><a href="RecycleBin.aspx">回收站</a></li>
+                <$ } $>
+                <$ if (config.userSystem === 'three-types') { $>
+                <li><a href="MerchantApplications.aspx">商家审核</a></li>
+                <$ } $>
+                <$ if (config.modules.homeCarousel) { $>
+                <li><a href="Slides.aspx">轮播图管理</a></li>
+                <$ } $>
+                <$ if (config.modules.coupons) { $>
+                <li><a href="Coupons.aspx">优惠券管理</a></li>
+                <$ } $>
+                <% } %>
+                <$ if (config.modules.signalRChat) { $>
+                <li><a href="Chats.aspx">客服会话</a></li>
+                <$ } $>
+                <% if (Session["Role"] != null && Session["Role"].ToString() == "Admin") { %>
+                <$ if (config.modules.floorModules) { $>
+                <li><a href="FeaturedProducts.aspx">楼层榜单</a></li>
+                <$ } $>
+                <$ if (config.modules.emailNotification) { $>
+                <li><a href="EmailTemplates.aspx">邮件模板</a></li>
+                <$ } $>
+                <% } %>
+                <$ if (config.modules.productReviews) { $>
+                <li><a href="Reviews.aspx">评价管理</a></li>
+                <$ } $>
+                <li><a href="../Default.aspx" target="_blank">返回前台</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <header class="admin-header">
+                <h3><asp:ContentPlaceHolder ID="PageTitle" runat="server"></asp:ContentPlaceHolder></h3>
+                <div class="user-info">
+                    <asp:LoginName ID="LoginName1" runat="server" /> | 
+                    <asp:LoginStatus ID="LoginStatus1" runat="server" LogoutText="退出" LogoutAction="Redirect" LogoutPageUrl="~/Login.aspx" />
+                </div>
+            </header>
+            
+            <asp:ContentPlaceHolder ID="MainContent" runat="server"></asp:ContentPlaceHolder>
+        </main>
+    </form>
+</body>
+</html>

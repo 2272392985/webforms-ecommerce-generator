@@ -1,0 +1,120 @@
+using System;
+using System.Data;
+
+namespace <$= projectName $>.DAL
+{
+    /// <summary>
+    /// 后台报表与仪表盘数据访问。
+    /// </summary>
+    public class ReportDAL
+    {
+        /// <summary>
+        /// 获取已付款及后续状态订单的总销售额。
+        /// </summary>
+        public decimal GetTotalSales()
+        {
+<$ if (config.database === 'sqlserver') { $>
+            object value = SqlHelper.ExecuteScalar("SELECT ISNULL(SUM(TotalAmount), 0) FROM Orders WHERE IsDeleted = 0 AND Status IN ('Paid','Shipped','Received','Completed')");
+<$ } else { $>
+            object value = SqlHelper.ExecuteScalar("SELECT IFNULL(SUM(TotalAmount), 0) FROM Orders WHERE IsDeleted = 0 AND Status IN ('Paid','Shipped','Received','Completed')");
+<$ } $>
+            return ToDecimal(value);
+        }
+
+        /// <summary>
+        /// 获取今日订单数。
+        /// </summary>
+        public int GetTodayOrders()
+        {
+<$ if (config.database === 'sqlserver') { $>
+            object value = SqlHelper.ExecuteScalar("SELECT COUNT(1) FROM Orders WHERE IsDeleted = 0 AND CONVERT(date, CreatedDate) = CONVERT(date, GETDATE())");
+<$ } else { $>
+            object value = SqlHelper.ExecuteScalar("SELECT COUNT(1) FROM Orders WHERE IsDeleted = 0 AND DATE(CreatedDate) = CURDATE()");
+<$ } $>
+            return ToInt(value);
+        }
+
+        /// <summary>
+        /// 获取今日新增用户数。
+        /// </summary>
+        public int GetTodayNewUsers()
+        {
+<$ if (config.database === 'sqlserver') { $>
+            object value = SqlHelper.ExecuteScalar("SELECT COUNT(1) FROM Users WHERE IsDeleted = 0 AND CONVERT(date, CreatedDate) = CONVERT(date, GETDATE())");
+<$ } else { $>
+            object value = SqlHelper.ExecuteScalar("SELECT COUNT(1) FROM Users WHERE IsDeleted = 0 AND DATE(CreatedDate) = CURDATE()");
+<$ } $>
+            return ToInt(value);
+        }
+
+        /// <summary>
+        /// 获取有效商品总数。
+        /// </summary>
+        public int GetTotalProducts()
+        {
+            object value = SqlHelper.ExecuteScalar("SELECT COUNT(1) FROM Products WHERE IsDeleted = 0");
+            return ToInt(value);
+        }
+
+<$ if (config.modules.dataCharts) { $>
+        /// <summary>
+        /// 获取最近七天销售趋势。
+        /// </summary>
+        public DataTable GetSalesTrendLast7Days()
+        {
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteQuery(
+                @"SELECT CONVERT(varchar(10), CreatedDate, 120) AS SaleDate, SUM(TotalAmount) AS Amount
+                  FROM Orders
+                  WHERE IsDeleted = 0 AND Status IN ('Paid','Shipped','Received','Completed')
+                    AND CreatedDate >= DATEADD(DAY, -6, CONVERT(date, GETDATE()))
+                  GROUP BY CONVERT(varchar(10), CreatedDate, 120)
+                  ORDER BY SaleDate");
+<$ } else { $>
+            return SqlHelper.ExecuteQuery(
+                @"SELECT DATE_FORMAT(CreatedDate, '%Y-%m-%d') AS SaleDate, SUM(TotalAmount) AS Amount
+                  FROM Orders
+                  WHERE IsDeleted = 0 AND Status IN ('Paid','Shipped','Received','Completed')
+                    AND CreatedDate >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+                  GROUP BY DATE_FORMAT(CreatedDate, '%Y-%m-%d')
+                  ORDER BY SaleDate");
+<$ } $>
+        }
+
+        /// <summary>
+        /// 获取商品数量最多的前五个分类。
+        /// </summary>
+        public DataTable GetTopCategories()
+        {
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteQuery(
+                @"SELECT TOP 5 c.CategoryName, COUNT(p.ProductId) AS ProductCount
+                  FROM Categories c
+                  LEFT JOIN Products p ON c.CategoryId = p.CategoryId AND p.IsDeleted = 0
+                  WHERE c.IsDeleted = 0
+                  GROUP BY c.CategoryName
+                  ORDER BY ProductCount DESC");
+<$ } else { $>
+            return SqlHelper.ExecuteQuery(
+                @"SELECT c.CategoryName, COUNT(p.ProductId) AS ProductCount
+                  FROM Categories c
+                  LEFT JOIN Products p ON c.CategoryId = p.CategoryId AND p.IsDeleted = 0
+                  WHERE c.IsDeleted = 0
+                  GROUP BY c.CategoryName
+                  ORDER BY ProductCount DESC
+                  LIMIT 5");
+<$ } $>
+        }
+<$ } $>
+
+        private int ToInt(object value)
+        {
+            return value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
+        }
+
+        private decimal ToDecimal(object value)
+        {
+            return value == null || value == DBNull.Value ? 0M : Convert.ToDecimal(value);
+        }
+    }
+}

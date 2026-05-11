@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    /// <summary>
+    /// 销售预测数据访问层：历史数据查询、预测算法、补货建议。
+    /// </summary>
+    public class ForecastDAL
+    {
+        /// <summary>
+        /// 获取某商品的每日销售汇总（最近 N 天）。
+        /// </summary>
+        public DataTable GetDailySales(int productId, int days, int? merchantId = null)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = @"SELECT oi.ProductId, p.ProductName, CONVERT(date, o.CreatedDate) as SaleDate,
+                                  SUM(oi.Quantity) as TotalQuantity, SUM(oi.UnitPrice * oi.Quantity) as TotalRevenue
+                           FROM OrderItems oi
+                           INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                           INNER JOIN Products p ON oi.ProductId = p.ProductId
+                           WHERE oi.ProductId = @ProductId AND o.Status IN ('Paid','Shipped','Received')
+                             AND o.CreatedDate >= DATEADD(DAY, -@Days, GETDATE())
+                             AND (@MerchantId IS NULL OR p.MerchantId = @MerchantId)
+                           GROUP BY oi.ProductId, p.ProductName, CONVERT(date, o.CreatedDate)
+                           ORDER BY SaleDate ASC";
+            return SqlHelper.ExecuteDataTable(sql,
+                new SqlParameter("@ProductId", productId),
+                new SqlParameter("@Days", days),
+                new SqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } else { $>
+            string sql = @"SELECT oi.ProductId, p.ProductName, DATE(o.CreatedDate) as SaleDate,
+                                  SUM(oi.Quantity) as TotalQuantity, SUM(oi.UnitPrice * oi.Quantity) as TotalRevenue
+                           FROM OrderItems oi
+                           INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                           INNER JOIN Products p ON oi.ProductId = p.ProductId
+                           WHERE oi.ProductId = @ProductId AND o.Status IN ('Paid','Shipped','Received')
+                             AND o.CreatedDate >= DATE_SUB(NOW(), INTERVAL @Days DAY)
+                             AND (@MerchantId IS NULL OR p.MerchantId = @MerchantId)
+                           GROUP BY oi.ProductId, p.ProductName, DATE(o.CreatedDate)
+                           ORDER BY SaleDate ASC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql,
+                new SqlParameter("@ProductId", productId),
+                new SqlParameter("@Days", days),
+                new SqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql,
+                new MySqlParameter("@ProductId", productId),
+                new MySqlParameter("@Days", days),
+                new MySqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } $>
+<$ } $>
+        }
+
+        /// <summary>
+        /// 获取所有活跃商品的每日销售汇总（用于批量预测）。
+        /// </summary>
+        public DataTable GetAllDailySales(int days, int? merchantId = null)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = @"SELECT oi.ProductId, p.ProductName, p.Stock, CONVERT(date, o.CreatedDate) as SaleDate,
+                                  SUM(oi.Quantity) as TotalQuantity
+                           FROM OrderItems oi
+                           INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                           INNER JOIN Products p ON oi.ProductId = p.ProductId
+                           WHERE o.Status IN ('Paid','Shipped','Received')
+                             AND o.CreatedDate >= DATEADD(DAY, -@Days, GETDATE())
+                             AND p.IsDeleted = 0
+                             AND (@MerchantId IS NULL OR p.MerchantId = @MerchantId)
+                           GROUP BY oi.ProductId, p.ProductName, p.Stock, CONVERT(date, o.CreatedDate)
+                           ORDER BY oi.ProductId, SaleDate ASC";
+            return SqlHelper.ExecuteDataTable(sql,
+                new SqlParameter("@Days", days),
+                new SqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } else { $>
+            string sql = @"SELECT oi.ProductId, p.ProductName, p.Stock, DATE(o.CreatedDate) as SaleDate,
+                                  SUM(oi.Quantity) as TotalQuantity
+                           FROM OrderItems oi
+                           INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                           INNER JOIN Products p ON oi.ProductId = p.ProductId
+                           WHERE o.Status IN ('Paid','Shipped','Received')
+                             AND o.CreatedDate >= DATE_SUB(NOW(), INTERVAL @Days DAY)
+                             AND p.IsDeleted = 0
+                             AND (@MerchantId IS NULL OR p.MerchantId = @MerchantId)
+                           GROUP BY oi.ProductId, p.ProductName, p.Stock, DATE(o.CreatedDate)
+                           ORDER BY oi.ProductId, SaleDate ASC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql,
+                new SqlParameter("@Days", days),
+                new SqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql,
+                new MySqlParameter("@Days", days),
+                new MySqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } $>
+<$ } $>
+        }
+
+        /// <summary>
+        /// 从 SalesHistory 表导入历史数据。
+        /// </summary>
+        public void ImportSalesHistory(DataTable data)
+        {
+            foreach (DataRow row in data.Rows)
+            {
+                string sql = @"INSERT INTO SalesHistory (ProductId, Quantity, Revenue, SaleDate)
+                               VALUES (@ProductId, @Quantity, @Revenue, @SaleDate)";
+<$ if (config.database === 'sqlserver') { $>
+                SqlHelper.ExecuteNonQuery(sql,
+                    new SqlParameter("@ProductId", Convert.ToInt32(row["ProductId"])),
+                    new SqlParameter("@Quantity", Convert.ToInt32(row["Quantity"])),
+                    new SqlParameter("@Revenue", Convert.ToDecimal(row["Revenue"])),
+                    new SqlParameter("@SaleDate", Convert.ToDateTime(row["SaleDate"])));
+<$ } else { $>
+                SqlHelper.ExecuteNonQuery(sql,
+                    new MySqlParameter("@ProductId", Convert.ToInt32(row["ProductId"])),
+                    new MySqlParameter("@Quantity", Convert.ToInt32(row["Quantity"])),
+                    new MySqlParameter("@Revenue", Convert.ToDecimal(row["Revenue"])),
+                    new MySqlParameter("@SaleDate", Convert.ToDateTime(row["SaleDate"])));
+<$ } $>
+            }
+        }
+
+        /// <summary>
+        /// 计算指数平滑预测值。
+        /// 公式: Ft+1 = alpha * At + (1-alpha) * Ft
+        /// </summary>
+        public double ExponentialSmoothing(List<double> actuals, double alpha)
+        {
+            if (actuals.Count == 0) return 0;
+            double forecast = actuals[0];
+            for (int i = 1; i < actuals.Count; i++)
+            {
+                forecast = alpha * actuals[i] + (1 - alpha) * forecast;
+            }
+            return forecast;
+        }
+
+        /// <summary>
+        /// 计算简单移动平均。
+        /// </summary>
+        public double SimpleMovingAverage(List<double> values, int window)
+        {
+            if (values.Count == 0) return 0;
+            int count = Math.Min(window, values.Count);
+            double sum = 0;
+            for (int i = values.Count - count; i < values.Count; i++)
+            {
+                sum += values[i];
+            }
+            return sum / count;
+        }
+
+        /// <summary>
+        /// 计算安全库存（基于标准差）。
+        /// 安全库存 = z-score * 标准差 * sqrt(lead time)
+        /// </summary>
+        public int CalculateSafetyStock(List<double> dailySales, double leadTimeDays, double serviceLevel)
+        {
+            if (dailySales.Count < 2) return 0;
+            double avg = SimpleMovingAverage(dailySales, dailySales.Count);
+            double sumSqDiff = 0;
+            foreach (double s in dailySales)
+            {
+                sumSqDiff += Math.Pow(s - avg, 2);
+            }
+            double stdDev = Math.Sqrt(sumSqDiff / (dailySales.Count - 1));
+            double zScore = serviceLevel >= 0.99 ? 2.33 : serviceLevel >= 0.95 ? 1.65 : serviceLevel >= 0.90 ? 1.28 : 1.0;
+            return (int)Math.Ceiling(zScore * stdDev * Math.Sqrt(leadTimeDays));
+        }
+
+        /// <summary>
+        /// 获取单个商品的历史销量数据（用于趋势图）。
+        /// </summary>
+        public DataTable GetProductSalesHistory(int productId, int days, int? merchantId = null) => GetDailySales(productId, days, merchantId);
+
+        /// <summary>
+        /// 生成预测数据表（供前端 GridView 绑定）。
+        /// </summary>
+        public DataTable GetForecastDataTable(int historyDays = 30, int? merchantId = null)
+        {
+            var forecasts = GenerateForecasts(historyDays, 3, 0.95, merchantId);
+            DataTable dt = new DataTable();
+            dt.Columns.Add("ProductId", typeof(int));
+            dt.Columns.Add("ProductName", typeof(string));
+            dt.Columns.Add("CurrentStock", typeof(int));
+            dt.Columns.Add("AvgDailySales", typeof(double));
+            dt.Columns.Add("PredictedDailySales", typeof(double));
+            dt.Columns.Add("PredictedNext7Days", typeof(int));
+            dt.Columns.Add("PredictedNext30Days", typeof(int));
+            dt.Columns.Add("SafetyStock", typeof(int));
+            dt.Columns.Add("ReorderPoint", typeof(int));
+            dt.Columns.Add("SuggestedReplenishment", typeof(int));
+            dt.Columns.Add("Status", typeof(string));
+            foreach (var f in forecasts) {
+                dt.Rows.Add(f.ProductId, f.ProductName, f.CurrentStock, f.AvgDailySales, f.PredictedDailySales,
+                    f.PredictedNext7Days, f.PredictedNext30Days, f.SafetyStock, f.ReorderPoint,
+                    f.SuggestedReplenishment, f.Status);
+            }
+            return dt;
+        }
+
+        /// <summary>
+        /// 生成所有商品的预测结果列表。
+        /// </summary>
+        public List<ForecastResult> GenerateForecasts(int historyDays = 30, int leadTimeDays = 3, double serviceLevel = 0.95, int? merchantId = null)
+        {
+            DataTable sales = GetAllDailySales(historyDays, merchantId);
+            var results = new List<ForecastResult>();
+            var handled = new HashSet<int>();
+            foreach (DataRow row in sales.Rows) {
+                int productId = Convert.ToInt32(row["ProductId"]);
+                if (handled.Contains(productId)) continue;
+                handled.Add(productId);
+                string productName = row["ProductName"].ToString();
+                int currentStock = Convert.ToInt32(row["Stock"]);
+                var dailySales = new List<double>();
+                foreach (DataRow r in sales.Rows)
+                    if (Convert.ToInt32(r["ProductId"]) == productId)
+                        dailySales.Add(Convert.ToDouble(r["TotalQuantity"]));
+                double avgDaily = SimpleMovingAverage(dailySales, Math.Min(7, dailySales.Count));
+                double smoothed = ExponentialSmoothing(dailySales, 0.3);
+                if (smoothed < avgDaily * 0.3) smoothed = avgDaily;
+                int pred7 = (int)Math.Ceiling(smoothed * 7);
+                int pred30 = (int)Math.Ceiling(smoothed * 30);
+                int safety = CalculateSafetyStock(dailySales, leadTimeDays, serviceLevel);
+                int reorder = (int)Math.Ceiling(smoothed * leadTimeDays) + safety;
+                int suggested = Math.Max(0, reorder - currentStock);
+                string status = currentStock <= safety ? "danger" : currentStock <= reorder ? "warning" : "ok";
+                results.Add(new ForecastResult { ProductId = productId, ProductName = productName, CurrentStock = currentStock,
+                    AvgDailySales = Math.Round(avgDaily, 2), PredictedDailySales = Math.Round(smoothed, 2),
+                    PredictedNext7Days = pred7, PredictedNext30Days = pred30, SafetyStock = safety,
+                    ReorderPoint = reorder, SuggestedReplenishment = suggested, Status = status });
+            }
+            return results;
+        }
+    }
+}

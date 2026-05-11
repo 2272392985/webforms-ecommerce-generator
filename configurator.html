@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASP.NET 网站生成器 - 配置</title>
+<style>
+:root {
+    --primary: #4F46E5; --primary-hover: #4338CA; --success: #10B981;
+    --danger: #EF4444; --warning: #F59E0B; --info: #8B5CF6;
+    --bg: #F3F4F6; --card-bg: #FFFFFF; --text: #1F2937; --text-light: #6B7280;
+    --border: #E5E7EB; --radius: 8px; --shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+.container { max-width: 900px; margin: 0 auto; padding: 30px 20px; }
+.header { text-align: center; margin-bottom: 30px; }
+.header h1 { color: var(--primary); font-size: 1.8rem; }
+.header p { color: var(--text-light); margin-top: 4px; }
+
+.card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px; }
+.card-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid var(--primary); display: flex; align-items: center; gap: 8px; }
+.card-title .icon { font-size: 1.2rem; }
+
+.form-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.form-row:last-child { margin-bottom: 0; }
+.form-field { flex: 1; min-width: 200px; }
+.form-field label { display: block; font-weight: 500; margin-bottom: 6px; font-size: 0.9rem; }
+.form-field input, .form-field select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.95rem; font-family: inherit; }
+.form-field input:focus, .form-field select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.12); }
+
+.radio-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.radio-option { flex: 1; min-width: 100px; }
+.radio-option input { display: none; }
+.radio-option label { display: block; text-align: center; padding: 10px 8px; border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; font-size: 0.9rem; transition: all 0.2s; }
+.radio-option input:checked + label { border-color: var(--primary); background: rgba(79,70,229,0.06); color: var(--primary); font-weight: 600; }
+
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.check-item { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; font-size: 0.9rem; }
+.check-item:hover { border-color: var(--primary); background: rgba(79,70,229,0.03); }
+.check-item input { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+.check-item.checked { border-color: var(--primary); background: rgba(79,70,229,0.06); }
+
+.actions { display: flex; gap: 12px; justify-content: center; margin-top: 30px; }
+.btn { padding: 12px 32px; border-radius: var(--radius); border: none; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); }
+.btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+.btn-outline:hover { background: var(--primary); color: #fff; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.status { text-align: center; margin-top: 16px; padding: 12px; border-radius: var(--radius); display: none; }
+.status.success { display: block; background: #ECFDF5; color: var(--success); border: 1px solid #A7F3D0; }
+.status.error { display: block; background: #FEF2F2; color: var(--danger); border: 1px solid #FECACA; }
+.status.info { display: block; background: #EEF2FF; color: var(--primary); border: 1px solid #C7D2FE; }
+
+@media (max-width: 600px) {
+    .form-row { flex-direction: column; }
+    .check-grid { grid-template-columns: 1fr; }
+    .header h1 { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>ASP.NET Website Generator</h1>
+        <p>可视化配置 · 一键生成</p>
+    </div>
+
+    <!-- 项目基本信息 -->
+    <div class="card">
+        <div class="card-title"><span class="icon">&#9881;</span> 项目基本信息</div>
+        <div class="form-row">
+            <div class="form-field">
+                <label>项目名称 (Project Name)</label>
+                <input type="text" id="projectName" value="MyEcommerceStore" placeholder="如 MyEcommerceStore">
+            </div>
+            <div class="form-field">
+                <label>解决方案/文件夹名</label>
+                <input type="text" id="folderName" value="" placeholder="默认同项目名称">
+                <span style="font-size:0.8rem;color:var(--text-light);">留空则与项目名称相同</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 架构与数据库 -->
+    <div class="card">
+        <div class="card-title"><span class="icon">&#128736;</span> 架构与数据库</div>
+        <div class="form-row">
+            <div class="form-field">
+                <label>架构模式</label>
+                <div class="radio-group" id="architecture">
+                    <div class="radio-option">
+                        <input type="radio" name="arch" value="two-layer" id="arch2" checked>
+                        <label for="arch2">两层架构<br><small style="color:var(--text-light)">Web → DAL</small></label>
+                    </div>
+                    <div class="radio-option">
+                        <input type="radio" name="arch" value="three-layer" id="arch3">
+                        <label for="arch3">三层架构<br><small style="color:var(--text-light)">Web → BLL → DAL</small></label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-field">
+                <label>用户体系</label>
+                <div class="radio-group" id="userSystem">
+                    <div class="radio-option">
+                        <input type="radio" name="user" value="two-types" id="user2">
+                        <label for="user2">两类用户<br><small style="color:var(--text-light)">消费者 + 管理员</small></label>
+                    </div>
+                    <div class="radio-option">
+                        <input type="radio" name="user" value="three-types" id="user3" checked>
+                        <label for="user3">三类用户<br><small style="color:var(--text-light)">消费者+商家+管理员</small></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-field">
+                <label>数据库</label>
+                <div class="radio-group" id="database">
+                    <div class="radio-option">
+                        <input type="radio" name="db" value="mysql" id="dbmysql" checked>
+                        <label for="dbmysql">MySQL 8.0</label>
+                    </div>
+                    <div class="radio-option">
+                        <input type="radio" name="db" value="sqlserver" id="dbsql">
+                        <label for="dbsql">SQL Server 2012</label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-field">
+                <label>支付方式</label>
+                <div class="radio-group" id="payment">
+                    <div class="radio-option">
+                        <input type="radio" name="pay" value="mock" id="paymock">
+                        <label for="paymock">模拟支付</label>
+                    </div>
+                    <div class="radio-option">
+                        <input type="radio" name="pay" value="sandbox" id="paysandbox" checked>
+                        <label for="paysandbox">支付宝沙盒</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 测试数据主题 -->
+    <div class="card">
+        <div class="card-title"><span class="icon">&#128717;</span> 测试数据主题</div>
+        <p style="font-size:0.9rem;color:var(--text-light);margin-bottom:16px;">选择生成网站时使用的商品分类和测试数据主题</p>
+        <div class="radio-group" id="seedTheme">
+            <div class="radio-option"><input type="radio" name="theme" value="general" id="thGeneral" checked><label for="thGeneral">综合百货</label></div>
+            <div class="radio-option"><input type="radio" name="theme" value="clothing-male" id="thMale"><label for="thMale">男装商城</label></div>
+            <div class="radio-option"><input type="radio" name="theme" value="clothing-female" id="thFemale"><label for="thFemale">女装商城</label></div>
+            <div class="radio-option"><input type="radio" name="theme" value="clothing-mixed" id="thMixed"><label for="thMixed">男女服饰</label></div>
+            <div class="radio-option"><input type="radio" name="theme" value="bookstore" id="thBook"><label for="thBook">在线书店</label></div>
+            <div class="radio-option"><input type="radio" name="theme" value="electronics" id="thElec"><label for="thElec">数码商城</label></div>
+        </div>
+    </div>
+
+    <!-- 功能模块 -->
+    <div class="card">
+        <div class="card-title"><span class="icon">&#9776;</span> 功能模块</div>
+        <div class="check-grid" id="modules">
+            <label class="check-item checked"><input type="checkbox" data-key="shoppingCart" checked> 购物车</label>
+            <label class="check-item checked"><input type="checkbox" data-key="homeCarousel" checked> 首页轮播图</label>
+            <label class="check-item checked"><input type="checkbox" data-key="floorModules" checked> 楼层榜单</label>
+            <label class="check-item checked"><input type="checkbox" data-key="signalRChat" checked> SignalR 即时聊天</label>
+            <label class="check-item checked"><input type="checkbox" data-key="productReviews" checked> 商品评价评分</label>
+            <label class="check-item checked"><input type="checkbox" data-key="coupons" checked> 优惠券/满减</label>
+            <label class="check-item checked"><input type="checkbox" data-key="emailNotification" checked> 邮件通知</label>
+            <label class="check-item checked"><input type="checkbox" data-key="dataCharts" checked> Chart.js 统计图表</label>
+            <label class="check-item checked"><input type="checkbox" data-key="favorites" checked> 商品收藏</label>
+            <label class="check-item checked"><input type="checkbox" data-key="captcha" checked> 图形验证码</label>
+            <label class="check-item checked"><input type="checkbox" data-key="dataExport" checked> Excel 导出</label>
+            <label class="check-item checked"><input type="checkbox" data-key="browsingHistory" checked> 浏览历史</label>
+            <label class="check-item checked"><input type="checkbox" data-key="rememberMe" checked> 记住我</label>
+            <label class="check-item checked"><input type="checkbox" data-key="passwordEncryption" checked> SHA256 密码加密</label>
+            <label class="check-item checked"><input type="checkbox" data-key="notificationCenter" checked> 站内通知中心</label>
+            <label class="check-item checked"><input type="checkbox" data-key="recycleBin" checked> 回收站（软删除可恢复）</label>
+        </div>
+    </div>
+
+    <!-- 操作 -->
+    <div class="actions">
+        <button class="btn btn-outline" onclick="saveConfig()" id="btnSave">保存配置</button>
+        <button class="btn btn-primary" onclick="generate()" id="btnGenerate">生成项目</button>
+    </div>
+
+    <div id="status" class="status"></div>
+</div>
+
+<script>
+// 切换 check-item 样式
+document.querySelectorAll('.check-item input').forEach(cb => {
+    cb.addEventListener('change', () => {
+        cb.closest('.check-item').classList.toggle('checked', cb.checked);
+    });
+});
+// 初始化选中样式
+document.querySelectorAll('.check-item input:checked').forEach(cb => {
+    cb.closest('.check-item').classList.add('checked');
+});
+
+// 从 config.json 加载当前配置
+async function loadConfig() {
+    try {
+        const res = await fetch('/api/config');
+        const cfg = await res.json();
+        document.getElementById('projectName').value = cfg.projectName || 'MyEcommerceStore';
+        document.querySelector(`input[name="arch"][value="${cfg.architecture || 'two-layer'}"]`).checked = true;
+        document.querySelector(`input[name="user"][value="${cfg.userSystem || 'three-types'}"]`).checked = true;
+        document.querySelector(`input[name="db"][value="${cfg.database || 'mysql'}"]`).checked = true;
+        const payVal = (cfg.modules && cfg.modules.payment) || 'sandbox';
+        document.querySelector(`input[name="pay"][value="${payVal}"]`).checked = true;
+        document.querySelector(`input[name="theme"][value="${cfg.seedTheme || 'general'}"]`).checked = true;
+        const modules = cfg.modules || {};
+        document.querySelectorAll('#modules input[data-key]').forEach(cb => {
+            if (modules[cb.dataset.key] !== undefined) {
+                cb.checked = !!modules[cb.dataset.key];
+                cb.closest('.check-item').classList.toggle('checked', cb.checked);
+            }
+        });
+    } catch(e) {
+        console.log('无法加载配置，使用默认值');
+    }
+}
+
+function collectConfig() {
+    const modules = {};
+    document.querySelectorAll('#modules input[data-key]').forEach(cb => {
+        modules[cb.dataset.key] = cb.checked;
+    });
+    modules.payment = document.querySelector('input[name="pay"]:checked')?.value || 'sandbox';
+    return {
+        projectName: document.getElementById('projectName').value.trim() || 'MyEcommerceStore',
+        architecture: document.querySelector('input[name="arch"]:checked')?.value || 'two-layer',
+        userSystem: document.querySelector('input[name="user"]:checked')?.value || 'three-types',
+        database: document.querySelector('input[name="db"]:checked')?.value || 'mysql',
+        seedTheme: document.querySelector('input[name="theme"]:checked')?.value || 'general',
+        modules: modules
+    };
+}
+
+function showStatus(msg, type) {
+    const s = document.getElementById('status');
+    s.textContent = msg;
+    s.className = 'status ' + type;
+}
+
+async function saveConfig() {
+    const cfg = collectConfig();
+    const btn = document.getElementById('btnSave');
+    btn.disabled = true; btn.textContent = '保存中...';
+    try {
+        const res = await fetch('/api/config', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(cfg) });
+        if (res.ok) showStatus('配置已保存到 config.json', 'success');
+        else showStatus('保存失败', 'error');
+    } catch(e) { showStatus('保存失败: ' + e.message, 'error'); }
+    btn.disabled = false; btn.textContent = '保存配置';
+}
+
+async function generate() {
+    const cfg = collectConfig();
+    const btn = document.getElementById('btnGenerate');
+    btn.disabled = true; btn.textContent = '生成中...';
+    showStatus('正在生成项目「' + cfg.projectName + '」，请稍候...', 'info');
+    try {
+        // 先保存配置
+        await fetch('/api/config', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(cfg) });
+        // 触发生成
+        const res = await fetch('/api/generate', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showStatus('生成完成！输出目录: output/' + cfg.projectName + '，ZIP 包: output/' + cfg.projectName + '.zip', 'success');
+        } else {
+            showStatus('生成失败: ' + (data.error || '未知错误'), 'error');
+        }
+    } catch(e) { showStatus('生成失败: ' + e.message, 'error'); }
+    btn.disabled = false; btn.textContent = '生成项目';
+}
+
+loadConfig();
+</script>
+</body>
+</html>

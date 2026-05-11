@@ -1,0 +1,563 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    public class OrderDAL
+    {
+<$ if (config.modules.shoppingCart) { $>
+        public bool CreateOrder(int userId, decimal totalAmount, string cartSessionId, out string orderNo)
+        {
+            string generatedOrderNo = DateTime.Now.ToString("yyyyMMddHHmmss") + new Random().Next(1000, 9999).ToString();
+            orderNo = generatedOrderNo;
+
+            return SqlHelper.ExecuteInTransaction((connection, transaction) =>
+            {
+                string insertOrderSql = "INSERT INTO Orders (OrderNo, UserId, TotalAmount, Status) VALUES (@OrderNo, @UserId, @TotalAmount, 'Pending'); SELECT SCOPE_IDENTITY();";
+<$ if (config.database === 'sqlserver') { $>
+                SqlParameter[] orderParams = {
+                    new SqlParameter("@OrderNo", generatedOrderNo),
+                    new SqlParameter("@UserId", userId),
+                    new SqlParameter("@TotalAmount", totalAmount)
+                };
+<$ } else { $>
+                insertOrderSql = "INSERT INTO Orders (OrderNo, UserId, TotalAmount, Status) VALUES (@OrderNo, @UserId, @TotalAmount, 'Pending'); SELECT LAST_INSERT_ID();";
+                MySqlParameter[] orderParams = {
+                    new MySqlParameter("@OrderNo", generatedOrderNo),
+                    new MySqlParameter("@UserId", userId),
+                    new MySqlParameter("@TotalAmount", totalAmount)
+                };
+<$ } $>
+                object result = SqlHelper.ExecuteScalar(connection, transaction, insertOrderSql, orderParams);
+                if (result == null || result == DBNull.Value) return false;
+
+                int orderId = Convert.ToInt32(result);
+
+                string copyItemsSql = @"
+                    INSERT INTO OrderItems (OrderId, ProductId, SkuId, Quantity, UnitPrice)
+                    SELECT @OrderId, c.ProductId, c.SkuId, c.Quantity,
+                           CASE WHEN ps.SkuId IS NULL THEN p.Price ELSE ps.Price END
+                    FROM CartItems c
+                    INNER JOIN Products p ON c.ProductId = p.ProductId
+                    LEFT JOIN ProductSkus ps ON c.SkuId = ps.SkuId AND ps.IsDeleted = 0
+                    WHERE (c.UserId = @UserId OR c.SessionId = @SessionId) AND c.IsDeleted = 0";
+            
+<$ if (config.database === 'sqlserver') { $>
+                SqlParameter[] copyParams = {
+                    new SqlParameter("@OrderId", orderId),
+                    new SqlParameter("@UserId", userId),
+                    new SqlParameter("@SessionId", (object)cartSessionId ?? DBNull.Value)
+                };
+<$ } else { $>
+                MySqlParameter[] copyParams = {
+                    new MySqlParameter("@OrderId", orderId),
+                    new MySqlParameter("@UserId", userId),
+                    new MySqlParameter("@SessionId", (object)cartSessionId ?? DBNull.Value)
+                };
+<$ } $>
+                int copiedItems = SqlHelper.ExecuteNonQuery(connection, transaction, copyItemsSql, copyParams);
+                if (copiedItems <= 0) return false;
+
+                string clearCartSql = "UPDATE CartItems SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE (UserId = @UserId OR SessionId = @SessionId)";
+<$ if (config.database === 'sqlserver') { $>
+                SqlParameter[] clearParams = {
+                    new SqlParameter("@UserId", userId),
+                    new SqlParameter("@SessionId", (object)cartSessionId ?? DBNull.Value)
+                };
+<$ } else { $>
+                clearCartSql = "UPDATE CartItems SET IsDeleted = 1, ModifiedDate = NOW() WHERE (UserId = @UserId OR SessionId = @SessionId)";
+                MySqlParameter[] clearParams = {
+                    new MySqlParameter("@UserId", userId),
+                    new MySqlParameter("@SessionId", (object)cartSessionId ?? DBNull.Value)
+                };
+<$ } $>
+                SqlHelper.ExecuteNonQuery(connection, transaction, clearCartSql, clearParams);
+
+                // 记录初始状态
+                LogOrderStatus(generatedOrderNo, null, "Pending", "订单创建");
+
+                return true;
+            });
+        }
+<$ } $>
+
+        public bool CreateDirectOrder(int userId, int productId, int? skuId, int quantity, decimal totalAmount, out string orderNo)
+        {
+            string generatedOrderNo = DateTime.Now.ToString("yyyyMMddHHmmss") + new Random().Next(1000, 9999).ToString();
+            orderNo = generatedOrderNo;
+
+            return SqlHelper.ExecuteInTransaction((connection, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                string insertOrderSql = "INSERT INTO Orders (OrderNo, UserId, TotalAmount, Status) VALUES (@OrderNo, @UserId, @TotalAmount, 'Pending'); SELECT SCOPE_IDENTITY();";
+                SqlParameter[] orderParams = {
+                    new SqlParameter("@OrderNo", generatedOrderNo),
+                    new SqlParameter("@UserId", userId),
+                    new SqlParameter("@TotalAmount", totalAmount)
+                };
+<$ } else { $>
+                string insertOrderSql = "INSERT INTO Orders (OrderNo, UserId, TotalAmount, Status) VALUES (@OrderNo, @UserId, @TotalAmount, 'Pending'); SELECT LAST_INSERT_ID();";
+                MySqlParameter[] orderParams = {
+                    new MySqlParameter("@OrderNo", generatedOrderNo),
+                    new MySqlParameter("@UserId", userId),
+                    new MySqlParameter("@TotalAmount", totalAmount)
+                };
+<$ } $>
+                object result = SqlHelper.ExecuteScalar(connection, transaction, insertOrderSql, orderParams);
+                if (result == null || result == DBNull.Value) return false;
+
+                int orderId = Convert.ToInt32(result);
+                string insertItemSql = @"INSERT INTO OrderItems (OrderId, ProductId, SkuId, Quantity, UnitPrice)
+                                         SELECT @OrderId, p.ProductId, @SkuId, @Quantity,
+                                                CASE WHEN ps.SkuId IS NULL THEN p.Price ELSE ps.Price END
+                                         FROM Products p
+                                         LEFT JOIN ProductSkus ps ON ps.ProductId = p.ProductId AND ps.SkuId = @SkuId AND ps.IsDeleted = 0
+                                         WHERE p.ProductId = @ProductId AND p.IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+                SqlParameter[] itemParams = {
+                    new SqlParameter("@OrderId", orderId),
+                    new SqlParameter("@SkuId", (object)skuId ?? DBNull.Value),
+                    new SqlParameter("@Quantity", quantity),
+                    new SqlParameter("@ProductId", productId)
+                };
+<$ } else { $>
+                MySqlParameter[] itemParams = {
+                    new MySqlParameter("@OrderId", orderId),
+                    new MySqlParameter("@SkuId", (object)skuId ?? DBNull.Value),
+                    new MySqlParameter("@Quantity", quantity),
+                    new MySqlParameter("@ProductId", productId)
+                };
+<$ } $>
+                return SqlHelper.ExecuteNonQuery(connection, transaction, insertItemSql, itemParams) > 0;
+            });
+        }
+
+        public bool UpdateOrderStatus(string orderNo, string status)
+        {
+            DataRow current = GetOrderByOrderNo(orderNo);
+            if (current == null) return false;
+
+            string oldStatus = Convert.ToString(current["Status"]);
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE Orders SET Status = @Status, ModifiedDate = GETDATE() WHERE OrderNo = @OrderNo";
+<$ } else { $>
+            string sql = "UPDATE Orders SET Status = @Status, ModifiedDate = NOW() WHERE OrderNo = @OrderNo";
+<$ } $>
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@Status", status),
+                new SqlParameter("@OrderNo", orderNo)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@Status", status),
+                new MySqlParameter("@OrderNo", orderNo)
+            };
+<$ } $>
+            bool updated = SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+            if (updated)
+            {
+                LogOrderStatus(orderNo, oldStatus, status, null);
+                if (status == "Paid" && oldStatus != "Paid")
+                {
+                    DeductStock(orderNo);
+                }
+                else if ((status == "Cancelled" || status == "Refunded") && oldStatus == "Paid")
+                {
+                    RestoreStock(orderNo);
+                }
+            }
+            return updated;
+        }
+
+        /// <summary>
+        /// 两层架构兼容入口：支付成功后更新为已付款并扣减库存。
+        /// </summary>
+        public bool PayOrder(string orderNo)
+        {
+            return UpdateOrderStatus(orderNo, "Paid");
+        }
+
+        /// <summary>
+        /// 两层架构兼容入口。
+        /// </summary>
+        public bool UpdateStatus(string orderNo, string status)
+        {
+            return UpdateOrderStatus(orderNo, status);
+        }
+
+        public DataTable GetUserOrders(int userId)
+        {
+            string sql = "SELECT * FROM Orders WHERE UserId = @UserId ORDER BY CreatedDate DESC";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@UserId", userId) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@UserId", userId) };
+<$ } $>
+            return SqlHelper.ExecuteDataTable(sql, parameters);
+        }
+
+        public DataTable SearchOrders(string keyword, int? merchantId)
+        {
+            string sql = "SELECT * FROM Orders WHERE IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            List<SqlParameter> parameters = new List<SqlParameter>();
+<$ } else { $>
+            List<MySqlParameter> parameters = new List<MySqlParameter>();
+<$ } $>
+            if (merchantId.HasValue)
+            {
+                sql += @" AND EXISTS (
+                              SELECT 1 FROM OrderItems oi
+                              INNER JOIN Products p ON oi.ProductId = p.ProductId
+                              WHERE oi.OrderId = Orders.OrderId AND p.MerchantId = @MerchantId)";
+<$ if (config.database === 'sqlserver') { $>
+                parameters.Add(new SqlParameter("@MerchantId", merchantId.Value));
+<$ } else { $>
+                parameters.Add(new MySqlParameter("@MerchantId", merchantId.Value));
+<$ } $>
+            }
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND OrderNo LIKE @Keyword";
+<$ if (config.database === 'sqlserver') { $>
+                parameters.Add(new SqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } else { $>
+                parameters.Add(new MySqlParameter("@Keyword", "%" + keyword.Trim() + "%"));
+<$ } $>
+            }
+
+            sql += " ORDER BY CreatedDate DESC";
+            return SqlHelper.ExecuteDataTable(sql, parameters.ToArray());
+        }
+
+        public DataRow GetOrderByOrderNo(string orderNo)
+        {
+            string sql = "SELECT * FROM Orders WHERE OrderNo = @OrderNo";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@OrderNo", orderNo) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@OrderNo", orderNo) };
+<$ } $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, parameters);
+            if (dt.Rows.Count > 0) return dt.Rows[0];
+            return null;
+        }
+
+        public bool ShipOrder(int orderId, string company, string trackingNo)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE Orders SET Status = 'Shipped', TrackingCompany = @TrackingCompany, TrackingNumber = @TrackingNumber, ModifiedDate = GETDATE() WHERE OrderId = @OrderId AND IsDeleted = 0";
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@TrackingCompany", company),
+                new SqlParameter("@TrackingNumber", trackingNo),
+                new SqlParameter("@OrderId", orderId)) > 0;
+<$ } else { $>
+            string sql = "UPDATE Orders SET Status = 'Shipped', TrackingCompany = @TrackingCompany, TrackingNumber = @TrackingNumber, ModifiedDate = NOW() WHERE OrderId = @OrderId AND IsDeleted = 0";
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@TrackingCompany", company),
+                new MySqlParameter("@TrackingNumber", trackingNo),
+                new MySqlParameter("@OrderId", orderId)) > 0;
+<$ } $>
+        }
+
+        public bool MerchantCanManageOrderById(int orderId, int merchantId)
+        {
+            string sql = @"SELECT COUNT(1)
+                           FROM Orders o
+                           INNER JOIN OrderItems oi ON o.OrderId = oi.OrderId
+                           INNER JOIN Products p ON oi.ProductId = p.ProductId
+                           WHERE o.OrderId = @OrderId AND p.MerchantId = @MerchantId";
+<$ if (config.database === 'sqlserver') { $>
+            object count = SqlHelper.ExecuteScalar(sql,
+                new SqlParameter("@OrderId", orderId),
+                new SqlParameter("@MerchantId", merchantId));
+<$ } else { $>
+            object count = SqlHelper.ExecuteScalar(sql,
+                new MySqlParameter("@OrderId", orderId),
+                new MySqlParameter("@MerchantId", merchantId));
+<$ } $>
+            return Convert.ToInt32(count) > 0;
+        }
+
+        public bool MerchantCanManageOrderByNo(string orderNo, int merchantId)
+        {
+            string sql = @"SELECT COUNT(1)
+                           FROM Orders o
+                           INNER JOIN OrderItems oi ON o.OrderId = oi.OrderId
+                           INNER JOIN Products p ON oi.ProductId = p.ProductId
+                           WHERE o.OrderNo = @OrderNo AND p.MerchantId = @MerchantId";
+<$ if (config.database === 'sqlserver') { $>
+            object count = SqlHelper.ExecuteScalar(sql,
+                new SqlParameter("@OrderNo", orderNo),
+                new SqlParameter("@MerchantId", merchantId));
+<$ } else { $>
+            object count = SqlHelper.ExecuteScalar(sql,
+                new MySqlParameter("@OrderNo", orderNo),
+                new MySqlParameter("@MerchantId", merchantId));
+<$ } $>
+            return Convert.ToInt32(count) > 0;
+        }
+
+        public DataRow GetOrderEmailInfo(int orderId)
+        {
+            string sql = @"SELECT o.OrderNo, u.Email
+                           FROM Orders o
+                           INNER JOIN Users u ON o.UserId = u.UserId
+                           WHERE o.OrderId = @OrderId";
+<$ if (config.database === 'sqlserver') { $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, new SqlParameter("@OrderId", orderId));
+<$ } else { $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@OrderId", orderId));
+<$ } $>
+            return dt.Rows.Count > 0 ? dt.Rows[0] : null;
+        }
+
+        public bool UserOwnsOrder(string orderNo, int userId)
+        {
+            string sql = "SELECT COUNT(1) FROM Orders WHERE OrderNo = @OrderNo AND UserId = @UserId AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            object count = SqlHelper.ExecuteScalar(sql,
+                new SqlParameter("@OrderNo", orderNo),
+                new SqlParameter("@UserId", userId));
+<$ } else { $>
+            object count = SqlHelper.ExecuteScalar(sql,
+                new MySqlParameter("@OrderNo", orderNo),
+                new MySqlParameter("@UserId", userId));
+<$ } $>
+            return Convert.ToInt32(count) > 0;
+        }
+
+<$ if (config.modules.coupons) { $>
+        /// <summary>
+        /// 获取订单收货地址。
+        /// </summary>
+        public DataRow GetOrderAddress(string orderNo)
+        {
+            string sql = @"SELECT oa.* FROM OrderAddress oa
+                           INNER JOIN Orders o ON oa.OrderId = o.OrderId
+                           WHERE o.OrderNo = @OrderNo AND oa.IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, new SqlParameter("@OrderNo", orderNo));
+<$ } else { $>
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@OrderNo", orderNo));
+<$ } $>
+            return dt.Rows.Count > 0 ? dt.Rows[0] : null;
+        }
+
+        public DataTable GetOrderItems(string orderNo)
+        {
+            string sql = @"SELECT oi.*, p.ProductName, ps.SkuName
+                           FROM OrderItems oi
+                           INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                           INNER JOIN Products p ON oi.ProductId = p.ProductId
+                           LEFT JOIN ProductSkus ps ON oi.SkuId = ps.SkuId
+                           WHERE o.OrderNo = @OrderNo AND oi.IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql, new SqlParameter("@OrderNo", orderNo));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@OrderNo", orderNo));
+<$ } $>
+        }
+
+        public DataTable GetOrderStatusLog(string orderNo)
+        {
+            string sql = @"SELECT * FROM OrderStatusLog
+                           WHERE OrderNo = @OrderNo ORDER BY CreatedDate ASC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql, new SqlParameter("@OrderNo", orderNo));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@OrderNo", orderNo));
+<$ } $>
+        }
+
+        private void LogOrderStatus(string orderNo, string fromStatus, string toStatus, string remark)
+        {
+            string sql = @"INSERT INTO OrderStatusLog (OrderNo, FromStatus, ToStatus, Remark)
+                           VALUES (@OrderNo, @FromStatus, @ToStatus, @Remark)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@OrderNo", orderNo),
+                new SqlParameter("@FromStatus", (object)fromStatus ?? DBNull.Value),
+                new SqlParameter("@ToStatus", toStatus),
+                new SqlParameter("@Remark", (object)remark ?? DBNull.Value));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@OrderNo", orderNo),
+                new MySqlParameter("@FromStatus", (object)fromStatus ?? DBNull.Value),
+                new MySqlParameter("@ToStatus", toStatus),
+                new MySqlParameter("@Remark", (object)remark ?? DBNull.Value));
+<$ } $>
+        }
+
+        public void BindCouponToOrder(string orderNo, int couponId)
+        {
+            string sql = @"INSERT INTO OrderCoupons (OrderId, CouponId)
+                           SELECT OrderId, @CouponId FROM Orders WHERE OrderNo = @OrderNo";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@CouponId", couponId),
+                new SqlParameter("@OrderNo", orderNo));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@CouponId", couponId),
+                new MySqlParameter("@OrderNo", orderNo));
+<$ } $>
+        }
+<$ } $>
+
+        private void DeductStock(string orderNo)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string skuSql = @"UPDATE ps
+                              SET ps.Stock = CASE WHEN ps.Stock >= oi.Quantity THEN ps.Stock - oi.Quantity ELSE 0 END,
+                                  ps.ModifiedDate = GETDATE()
+                              FROM ProductSkus ps
+                              INNER JOIN OrderItems oi ON ps.SkuId = oi.SkuId
+                              INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                              WHERE o.OrderNo = @OrderNo AND oi.SkuId IS NOT NULL";
+            SqlHelper.ExecuteNonQuery(skuSql, new SqlParameter("@OrderNo", orderNo));
+
+            string productSql = @"UPDATE p
+                                  SET p.Stock = CASE WHEN p.Stock >= oi.Quantity THEN p.Stock - oi.Quantity ELSE 0 END,
+                                      p.ModifiedDate = GETDATE()
+                                  FROM Products p
+                                  INNER JOIN OrderItems oi ON p.ProductId = oi.ProductId
+                                  INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                                  WHERE o.OrderNo = @OrderNo";
+            SqlHelper.ExecuteNonQuery(productSql, new SqlParameter("@OrderNo", orderNo));
+<$ } else { $>
+            string skuSql = @"UPDATE ProductSkus ps
+                              INNER JOIN OrderItems oi ON ps.SkuId = oi.SkuId
+                              INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                              SET ps.Stock = CASE WHEN ps.Stock >= oi.Quantity THEN ps.Stock - oi.Quantity ELSE 0 END,
+                                  ps.ModifiedDate = NOW()
+                              WHERE o.OrderNo = @OrderNo AND oi.SkuId IS NOT NULL";
+            SqlHelper.ExecuteNonQuery(skuSql, new MySqlParameter("@OrderNo", orderNo));
+
+            string productSql = @"UPDATE Products p
+                                  INNER JOIN OrderItems oi ON p.ProductId = oi.ProductId
+                                  INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                                  SET p.Stock = CASE WHEN p.Stock >= oi.Quantity THEN p.Stock - oi.Quantity ELSE 0 END,
+                                      p.ModifiedDate = NOW()
+                                  WHERE o.OrderNo = @OrderNo";
+            SqlHelper.ExecuteNonQuery(productSql, new MySqlParameter("@OrderNo", orderNo));
+<$ } $>
+            LogStockChange(orderNo, "deduct");
+        }
+
+        /// <summary>
+        /// 取消订单或退款时恢复库存。
+        /// </summary>
+        private void RestoreStock(string orderNo)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string skuSql = @"UPDATE ps
+                              SET ps.Stock = ps.Stock + oi.Quantity,
+                                  ps.ModifiedDate = GETDATE()
+                              FROM ProductSkus ps
+                              INNER JOIN OrderItems oi ON ps.SkuId = oi.SkuId
+                              INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                              WHERE o.OrderNo = @OrderNo AND oi.SkuId IS NOT NULL";
+            SqlHelper.ExecuteNonQuery(skuSql, new SqlParameter("@OrderNo", orderNo));
+
+            string productSql = @"UPDATE p
+                                  SET p.Stock = p.Stock + oi.Quantity,
+                                      p.ModifiedDate = GETDATE()
+                                  FROM Products p
+                                  INNER JOIN OrderItems oi ON p.ProductId = oi.ProductId
+                                  INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                                  WHERE o.OrderNo = @OrderNo";
+            SqlHelper.ExecuteNonQuery(productSql, new SqlParameter("@OrderNo", orderNo));
+<$ } else { $>
+            string skuSql = @"UPDATE ProductSkus ps
+                              INNER JOIN OrderItems oi ON ps.SkuId = oi.SkuId
+                              INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                              SET ps.Stock = ps.Stock + oi.Quantity,
+                                  ps.ModifiedDate = NOW()
+                              WHERE o.OrderNo = @OrderNo AND oi.SkuId IS NOT NULL";
+            SqlHelper.ExecuteNonQuery(skuSql, new MySqlParameter("@OrderNo", orderNo));
+
+            string productSql = @"UPDATE Products p
+                                  INNER JOIN OrderItems oi ON p.ProductId = oi.ProductId
+                                  INNER JOIN Orders o ON oi.OrderId = o.OrderId
+                                  SET p.Stock = p.Stock + oi.Quantity,
+                                      p.ModifiedDate = NOW()
+                                  WHERE o.OrderNo = @OrderNo";
+            SqlHelper.ExecuteNonQuery(productSql, new MySqlParameter("@OrderNo", orderNo));
+<$ } $>
+            LogStockChange(orderNo, "restore");
+        }
+
+        /// <summary>
+        /// 记录库存变更日志（写入 StockLog 表）。
+        /// </summary>
+        private void LogStockChange(string orderNo, string changeType)
+        {
+            string sql = @"INSERT INTO StockLog (OrderNo, ChangeType)
+                           VALUES (@OrderNo, @ChangeType)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@OrderNo", orderNo),
+                new SqlParameter("@ChangeType", changeType));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@OrderNo", orderNo),
+                new MySqlParameter("@ChangeType", changeType));
+<$ } $>
+        }
+
+        /// <summary>
+        /// 查询库存变更日志。
+        /// </summary>
+        public DataTable GetStockLog(int? merchantId = null)
+        {
+            string sql = @"SELECT sl.*, o.Status as OrderStatus
+                           FROM StockLog sl
+                           LEFT JOIN Orders o ON sl.OrderNo = o.OrderNo
+                           WHERE (@MerchantId IS NULL OR EXISTS (
+                               SELECT 1
+                               FROM OrderItems oi
+                               INNER JOIN Products p ON oi.ProductId = p.ProductId
+                               WHERE oi.OrderId = o.OrderId
+                                 AND p.IsDeleted = 0
+                                 AND p.MerchantId = @MerchantId
+                           ))
+                           ORDER BY sl.CreatedDate DESC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql, new SqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } $>
+        }
+
+        /// <summary>
+        /// 获取低库存商品列表（库存低于阈值）。
+        /// </summary>
+        public DataTable GetLowStockProducts(int threshold, int? merchantId = null)
+        {
+            string sql = @"SELECT ProductId, ProductName, Stock, Price
+                           FROM Products
+                           WHERE IsDeleted = 0 AND Stock <= @Threshold
+                             AND (@MerchantId IS NULL OR MerchantId = @MerchantId)
+                           ORDER BY Stock ASC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql,
+                new SqlParameter("@Threshold", threshold),
+                new SqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql,
+                new MySqlParameter("@Threshold", threshold),
+                new MySqlParameter("@MerchantId", (object)merchantId ?? DBNull.Value));
+<$ } $>
+        }
+    }
+}

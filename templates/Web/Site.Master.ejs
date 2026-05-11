@@ -1,0 +1,66 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeBehind="Site.master.cs" Inherits="<$= projectName $>.Web.Site" %>
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head runat="server">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><$= projectName $> - 在线商城</title>
+    <link href="~/css/styles.css" rel="stylesheet" />
+    <asp:ContentPlaceHolder ID="HeadContent" runat="server">
+    </asp:ContentPlaceHolder>
+</head>
+<body>
+    <form id="form1" runat="server">
+        <asp:ScriptManager ID="ScriptManager1" runat="server" EnablePageMethods="true"></asp:ScriptManager>
+        <header class="site-header">
+            <div class="container">
+                <div class="logo">
+                    <a href="Default.aspx"><$= projectName $></a>
+                </div>
+                <nav class="main-nav">
+                    <ul>
+                        <li><a href="Default.aspx">首页</a></li>
+                        <li><a href="ProductList.aspx">所有商品</a></li>
+<$ if (config.modules.signalRChat) { $>
+                        <li><a href="Chat.aspx" id="chatNavLink">客服 <span id="chatBadge" style="display:none;background:var(--danger-color);color:#fff;border-radius:10px;padding:1px 7px;font-size:0.75rem;margin-left:4px;">0</span></a></li>
+<$ } $>
+<$ if (config.modules.shoppingCart) { $>
+                        <li><a href="Cart.aspx">购物车</a></li>
+<$ } $>
+<$ if (config.userSystem === 'three-types') { $>
+                        <li><a href="MerchantApply.aspx">商家入驻</a></li>
+<$ } $>
+                    </ul>
+                </nav>
+                <div class="user-actions">
+                    <asp:LoginView ID="LoginView1" runat="server">
+                        <AnonymousTemplate>
+                            <a href="Login.aspx" class="btn btn-outline" style="margin-right: 10px;">登录</a>
+                            <a href="Register.aspx" class="btn">注册</a>
+                        </AnonymousTemplate>
+                        <LoggedInTemplate>
+                            <span>欢迎, <asp:LoginName ID="LoginName1" runat="server" /></span>
+                            <a href="UserCenter.aspx" class="btn btn-outline" style="margin: 0 10px;">个人中心</a>
+                            <a href="Admin/Products.aspx" class="btn btn-outline" style="margin-right: 10px;">后台</a>
+                            <asp:LoginStatus ID="LoginStatus1" runat="server" LogoutText="退出" LogoutAction="Redirect" LogoutPageUrl="~/Default.aspx" class="btn btn-outline" />
+                        </LoggedInTemplate>
+                    </asp:LoginView>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <asp:ContentPlaceHolder ID="MainContent" runat="server">
+            </asp:ContentPlaceHolder>
+        </main>
+
+        <footer class="site-footer">
+            <div class="container">
+                <p>&copy; <$= new Date().getFullYear() $> - <asp:Literal ID="litFooter" runat="server" Text="<$= projectName $> 在线商城"></asp:Literal></p>
+            </div>
+        </footer>
+    </form>
+    <script src="~/js/main.js"></script>
+</body>
+</html>

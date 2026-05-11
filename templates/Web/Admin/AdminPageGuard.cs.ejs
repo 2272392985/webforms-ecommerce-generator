@@ -1,0 +1,89 @@
+using System.Web;
+using System.Web.UI;
+
+namespace <$= projectName $>.Web.Admin
+{
+    /// <summary>
+    /// 后台页面权限检查工具。
+    /// </summary>
+    public static class AdminPageGuard
+    {
+        /// <summary>
+        /// 要求当前用户必须是管理员。
+        /// </summary>
+        public static bool RequireAdmin(Page page)
+        {
+            if (!EnsureLoggedIn(page))
+            {
+                return false;
+            }
+
+            if (page.Session["Role"].ToString() != "Admin")
+            {
+                RenderAccessDenied(page, "该页面仅限管理员访问。");
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 要求当前用户必须是管理员或商家。
+        /// </summary>
+        public static bool RequireBackOffice(Page page)
+        {
+            if (!EnsureLoggedIn(page))
+            {
+                return false;
+            }
+
+            string role = page.Session["Role"].ToString();
+            if (role != "Admin" && role != "Merchant")
+            {
+                RenderAccessDenied(page, "该页面仅限管理员或商家访问。");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool EnsureLoggedIn(Page page)
+        {
+            if (page.Session["Role"] != null)
+            {
+                return true;
+            }
+
+            string returnUrl = HttpUtility.UrlEncode(page.Request.RawUrl);
+            page.Response.Redirect("~/Login.aspx?ReturnUrl=" + returnUrl, false);
+            HttpContext.Current.ApplicationInstance.CompleteRequest();
+            return false;
+        }
+
+        private static void RenderAccessDenied(Page page, string message)
+        {
+            page.Response.Clear();
+            page.Response.StatusCode = 403;
+            page.Response.ContentType = "text/html; charset=utf-8";
+            page.Response.Write(
+                "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\" />" +
+                "<title>无权限访问</title>" +
+                "<style>" +
+                "body{margin:0;font-family:'Microsoft YaHei',sans-serif;background:#f5f7fb;color:#111827;}" +
+                ".wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}" +
+                ".card{max-width:520px;background:#fff;border-radius:16px;padding:32px;box-shadow:0 16px 40px rgba(15,23,42,.08);}" +
+                "h1{margin:0 0 12px;font-size:28px;}p{margin:0 0 10px;line-height:1.7;color:#4b5563;}" +
+                ".actions{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;}" +
+                ".btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600;}" +
+                ".btn-primary{background:#4f46e5;color:#fff;}.btn-secondary{background:#eef2ff;color:#3730a3;}" +
+                "</style></head><body><div class=\"wrap\"><div class=\"card\">" +
+                "<h1>无权限访问</h1>" +
+                "<p>" + HttpUtility.HtmlEncode(message) + "</p>" +
+                "<p>如果你认为这里本应开放给当前角色，我们可以继续把权限和菜单一起收好。</p>" +
+                "<div class=\"actions\"><a class=\"btn btn-primary\" href=\"Dashboard.aspx\">返回后台首页</a>" +
+                "<a class=\"btn btn-secondary\" href=\"../Default.aspx\">回到前台</a></div>" +
+                "</div></div></body></html>");
+            HttpContext.Current.ApplicationInstance.CompleteRequest();
+        }
+    }
+}

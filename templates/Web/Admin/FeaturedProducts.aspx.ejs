@@ -1,0 +1,93 @@
+<$ if (config.modules.floorModules) { $>
+<%@ Page Title="楼层榜单" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="FeaturedProducts.aspx.cs" Inherits="<$= projectName $>.Web.Admin.FeaturedProducts" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">楼层榜单</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card form-shell">
+        <div class="section-head">
+            <h3>榜单维护</h3>
+            <p>新品榜和热销榜共享同一套编辑页。筛选、录入和行内编辑都在这里完成，方便统一管理榜单内容。</p>
+        </div>
+
+        <div class="form-section">
+            <h4>筛选榜单</h4>
+            <div class="toolbar">
+                <div class="toolbar-left" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索商品名称或商品ID"></asp:TextBox>
+                    <asp:DropDownList ID="ddlSearchType" runat="server" CssClass="form-control field-sm">
+                        <asp:ListItem Value="">全部榜单</asp:ListItem>
+                        <asp:ListItem Value="New">新品榜</asp:ListItem>
+                        <asp:ListItem Value="Hot">热销榜</asp:ListItem>
+                    </asp:DropDownList>
+                </div>
+                <div class="toolbar-actions">
+                    <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                    <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>新增榜单商品</h4>
+            <div class="form-grid form-grid-3">
+                <div class="form-group">
+                    <label>商品ID</label>
+                    <asp:TextBox ID="txtProductId" runat="server" CssClass="form-control field-sm" TextMode="Number"></asp:TextBox>
+                </div>
+                <div class="form-group">
+                    <label>类型</label>
+                    <asp:DropDownList ID="ddlType" runat="server" CssClass="form-control field-sm">
+                        <asp:ListItem Value="New">新品榜</asp:ListItem>
+                        <asp:ListItem Value="Hot">热销榜</asp:ListItem>
+                    </asp:DropDownList>
+                </div>
+                <div class="form-group">
+                    <label>排序</label>
+                    <asp:TextBox ID="txtSortOrder" runat="server" CssClass="form-control field-sm" TextMode="Number" Text="0"></asp:TextBox>
+                </div>
+            </div>
+            <div class="panel-actions">
+                <asp:Button ID="btnAdd" runat="server" Text="添加榜单" CssClass="btn" OnClick="btnAdd_Click" />
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>榜单列表</h4>
+            <asp:GridView ID="gvFeatured" runat="server" AutoGenerateColumns="False" CssClass="table"
+                AllowPaging="True" PageSize="10" DataKeyNames="FeaturedId"
+                OnPageIndexChanging="gvFeatured_PageIndexChanging"
+                OnRowEditing="gvFeatured_RowEditing"
+                OnRowCancelingEdit="gvFeatured_RowCancelingEdit"
+                OnRowUpdating="gvFeatured_RowUpdating"
+                OnRowDeleting="gvFeatured_RowDeleting">
+                <Columns>
+                    <asp:BoundField DataField="FeaturedId" HeaderText="ID" ReadOnly="True" />
+                    <asp:BoundField DataField="ProductId" HeaderText="商品ID" />
+                    <asp:BoundField DataField="ProductName" HeaderText="商品名称" ReadOnly="True" />
+                    <asp:BoundField DataField="Type" HeaderText="类型" />
+                    <asp:BoundField DataField="SortOrder" HeaderText="排序" />
+                    <asp:TemplateField HeaderText="操作">
+                        <ItemTemplate>
+                            <div class="action-group">
+                                <asp:LinkButton ID="btnEdit" runat="server" CommandName="Edit" Text="编辑" CssClass="btn btn-sm btn-action-soft"></asp:LinkButton>
+                                <asp:LinkButton ID="btnDelete" runat="server" CommandName="Delete" Text="删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除该榜单商品吗？');"></asp:LinkButton>
+                            </div>
+                        </ItemTemplate>
+                        <EditItemTemplate>
+                            <div class="action-group">
+                                <asp:LinkButton ID="btnUpdate" runat="server" CommandName="Update" Text="保存" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                                <asp:LinkButton ID="btnCancel" runat="server" CommandName="Cancel" Text="取消" CssClass="btn btn-sm btn-outline"></asp:LinkButton>
+                            </div>
+                        </EditItemTemplate>
+                    </asp:TemplateField>
+                </Columns>
+                <PagerStyle CssClass="pagination" />
+                <EmptyDataTemplate><div class="empty-row">暂无榜单商品</div></EmptyDataTemplate>
+            </asp:GridView>
+        </div>
+
+        <asp:Label ID="lblMessage" runat="server" CssClass="message message-success"></asp:Label>
+    </div>
+</asp:Content>
+<$ } $>

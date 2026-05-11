@@ -1,0 +1,227 @@
+<$ if (config.modules.shoppingCart) { $>
+using System;
+using System.Collections.Generic;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    public class CartDAL
+    {
+        public DataTable GetCartItems(string sessionId, int? userId)
+        {
+            string sql = @"
+                SELECT c.CartItemId, c.Quantity, p.ProductId, p.ProductName,
+                       CASE WHEN ps.SkuId IS NULL THEN p.Price ELSE ps.Price END AS Price,
+                       CASE WHEN ps.SkuId IS NULL THEN p.Stock ELSE ps.Stock END AS Stock,
+                       c.SkuId, ps.SkuName 
+                FROM CartItems c
+                INNER JOIN Products p ON c.ProductId = p.ProductId
+                LEFT JOIN ProductSkus ps ON c.SkuId = ps.SkuId AND ps.IsDeleted = 0
+
+                WHERE c.IsDeleted = 0 AND p.IsDeleted = 0 AND ";
+            
+            if (userId.HasValue && userId.Value > 0)
+            {
+                sql += "c.UserId = @UserId";
+            }
+            else
+            {
+                sql += "c.SessionId = @SessionId";
+            }
+
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@UserId", (object)userId ?? DBNull.Value),
+                new SqlParameter("@SessionId", (object)sessionId ?? DBNull.Value)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@UserId", (object)userId ?? DBNull.Value),
+                new MySqlParameter("@SessionId", (object)sessionId ?? DBNull.Value)
+            };
+<$ } $>
+            return SqlHelper.ExecuteDataTable(sql, parameters);
+        }
+
+        public bool AddToCart(CartItem item)
+        {
+            int stock = GetAvailableStock(item.ProductId, item.SkuId);
+            if (stock <= 0 || item.Quantity <= 0 || item.Quantity > stock)
+            {
+                return false;
+            }
+
+            // Check if item already exists in the active cart scope.
+            string checkSql = "SELECT CartItemId, Quantity FROM CartItems WHERE ProductId=@ProductId AND (SkuId=@SkuId OR (SkuId IS NULL AND @SkuId IS NULL)) AND IsDeleted=0 AND ";
+            checkSql += item.UserId.HasValue && item.UserId.Value > 0 ? "UserId=@UserId" : "SessionId=@SessionId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] checkParams = {
+                new SqlParameter("@ProductId", item.ProductId),
+                new SqlParameter("@SkuId", (object)item.SkuId ?? DBNull.Value),
+                new SqlParameter("@UserId", (object)item.UserId ?? DBNull.Value),
+                new SqlParameter("@SessionId", (object)item.SessionId ?? DBNull.Value)
+            };
+<$ } else { $>
+            MySqlParameter[] checkParams = {
+                new MySqlParameter("@ProductId", item.ProductId),
+                new MySqlParameter("@SkuId", (object)item.SkuId ?? DBNull.Value),
+                new MySqlParameter("@UserId", (object)item.UserId ?? DBNull.Value),
+                new MySqlParameter("@SessionId", (object)item.SessionId ?? DBNull.Value)
+            };
+<$ } $>
+            DataTable dt = SqlHelper.ExecuteDataTable(checkSql, checkParams);
+            
+            if (dt.Rows.Count > 0)
+            {
+                int currentQty = Convert.ToInt32(dt.Rows[0]["Quantity"]);
+                if (currentQty + item.Quantity > stock)
+                {
+                    return false;
+                }
+                int cartItemId = Convert.ToInt32(dt.Rows[0]["CartItemId"]);
+<$ if (config.database === 'sqlserver') { $>
+                string updateSql = "UPDATE CartItems SET Quantity=@Quantity, ModifiedDate=GETDATE() WHERE CartItemId=@CartItemId";
+<$ } else { $>
+                string updateSql = "UPDATE CartItems SET Quantity=@Quantity, ModifiedDate=NOW() WHERE CartItemId=@CartItemId";
+<$ } $>
+<$ if (config.database === 'sqlserver') { $>
+                SqlParameter[] updateParams = {
+                    new SqlParameter("@Quantity", currentQty + item.Quantity),
+                    new SqlParameter("@CartItemId", cartItemId)
+                };
+<$ } else { $>
+                MySqlParameter[] updateParams = {
+                    new MySqlParameter("@Quantity", currentQty + item.Quantity),
+                    new MySqlParameter("@CartItemId", cartItemId)
+                };
+<$ } $>
+                return SqlHelper.ExecuteNonQuery(updateSql, updateParams) > 0;
+            }
+            else
+            {
+                string insertSql = @"INSERT INTO CartItems (UserId, SessionId, ProductId, SkuId, Quantity) 
+                                     VALUES (@UserId, @SessionId, @ProductId, @SkuId, @Quantity)";
+<$ if (config.database === 'sqlserver') { $>
+                SqlParameter[] insertParams = {
+                    new SqlParameter("@UserId", (object)item.UserId ?? DBNull.Value),
+                    new SqlParameter("@SessionId", (object)item.SessionId ?? DBNull.Value),
+                    new SqlParameter("@ProductId", item.ProductId),
+                    new SqlParameter("@SkuId", (object)item.SkuId ?? DBNull.Value),
+                    new SqlParameter("@Quantity", item.Quantity)
+                };
+<$ } else { $>
+                MySqlParameter[] insertParams = {
+                    new MySqlParameter("@UserId", (object)item.UserId ?? DBNull.Value),
+                    new MySqlParameter("@SessionId", (object)item.SessionId ?? DBNull.Value),
+                    new MySqlParameter("@ProductId", item.ProductId),
+                    new MySqlParameter("@SkuId", (object)item.SkuId ?? DBNull.Value),
+                    new MySqlParameter("@Quantity", item.Quantity)
+                };
+<$ } $>
+                return SqlHelper.ExecuteNonQuery(insertSql, insertParams) > 0;
+            }
+        }
+
+        public bool RemoveFromCart(int cartItemId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE CartItems SET IsDeleted=1, ModifiedDate=GETDATE() WHERE CartItemId=@CartItemId";
+<$ } else { $>
+            string sql = "UPDATE CartItems SET IsDeleted=1, ModifiedDate=NOW() WHERE CartItemId=@CartItemId";
+<$ } $>
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = { new SqlParameter("@CartItemId", cartItemId) };
+<$ } else { $>
+            MySqlParameter[] parameters = { new MySqlParameter("@CartItemId", cartItemId) };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        private void UpdateQuantity(int cartItemId, int newQty)
+        {
+            string sql = "UPDATE CartItems SET Quantity = @Qty WHERE CartItemId = @Id";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@Qty", newQty), new SqlParameter("@Id", cartItemId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@Qty", newQty), new MySqlParameter("@Id", cartItemId));
+<$ } $>
+        }
+
+        public void MergeGuestCartToUser(string sessionId, int userId)
+        {
+            if (string.IsNullOrWhiteSpace(sessionId) || userId <= 0) return;
+
+            DataTable guestItems = GetCartItems(sessionId, null);
+            DataTable userItems = GetCartItems(null, userId);
+
+            foreach (DataRow row in guestItems.Rows)
+            {
+                int productId = Convert.ToInt32(row["ProductId"]);
+                int? skuId = row["SkuId"] == DBNull.Value ? (int?)null : Convert.ToInt32(row["SkuId"]);
+                int qty = Convert.ToInt32(row["Quantity"]);
+
+                // 查找用户购物车中同商品同SKU的项，合并数量
+                bool merged = false;
+                foreach (DataRow uRow in userItems.Rows)
+                {
+                    if (Convert.ToInt32(uRow["ProductId"]) == productId)
+                    {
+                        int? uSkuId = uRow["SkuId"] == DBNull.Value ? (int?)null : Convert.ToInt32(uRow["SkuId"]);
+                        if ((skuId == null && uSkuId == null) || (skuId != null && uSkuId != null && skuId.Value == uSkuId.Value))
+                        {
+                            int newQty = Convert.ToInt32(uRow["Quantity"]) + qty;
+                            UpdateQuantity(Convert.ToInt32(uRow["CartItemId"]), newQty);
+                            merged = true;
+                            break;
+                        }
+                    }
+                }
+                if (!merged)
+                {
+                    CartItem item = new CartItem { ProductId = productId, SkuId = skuId, Quantity = qty, UserId = userId, SessionId = sessionId };
+                    AddToCart(item);
+                }
+            }
+
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE CartItems SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE SessionId = @SessionId AND (UserId IS NULL OR UserId <> @UserId)";
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@SessionId", sessionId), new SqlParameter("@UserId", userId));
+<$ } else { $>
+            string sql = "UPDATE CartItems SET IsDeleted = 1, ModifiedDate = NOW() WHERE SessionId = @SessionId AND (UserId IS NULL OR UserId <> @UserId)";
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@SessionId", sessionId), new MySqlParameter("@UserId", userId));
+<$ } $>
+        }
+
+        private int GetAvailableStock(int productId, int? skuId)
+        {
+            string sql;
+<$ if (config.database === 'sqlserver') { $>
+            if (skuId.HasValue)
+            {
+                sql = "SELECT Stock FROM ProductSkus WHERE SkuId = @SkuId AND ProductId = @ProductId AND IsDeleted = 0";
+                object skuStock = SqlHelper.ExecuteScalar(sql, new SqlParameter("@SkuId", skuId.Value), new SqlParameter("@ProductId", productId));
+                return skuStock == null || skuStock == DBNull.Value ? 0 : Convert.ToInt32(skuStock);
+            }
+            sql = "SELECT Stock FROM Products WHERE ProductId = @ProductId AND IsDeleted = 0";
+            object stock = SqlHelper.ExecuteScalar(sql, new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            if (skuId.HasValue)
+            {
+                sql = "SELECT Stock FROM ProductSkus WHERE SkuId = @SkuId AND ProductId = @ProductId AND IsDeleted = 0";
+                object skuStock = SqlHelper.ExecuteScalar(sql, new MySqlParameter("@SkuId", skuId.Value), new MySqlParameter("@ProductId", productId));
+                return skuStock == null || skuStock == DBNull.Value ? 0 : Convert.ToInt32(skuStock);
+            }
+            sql = "SELECT Stock FROM Products WHERE ProductId = @ProductId AND IsDeleted = 0";
+            object stock = SqlHelper.ExecuteScalar(sql, new MySqlParameter("@ProductId", productId));
+<$ } $>
+            return stock == null || stock == DBNull.Value ? 0 : Convert.ToInt32(stock);
+        }
+    }
+}
+<$ } $>

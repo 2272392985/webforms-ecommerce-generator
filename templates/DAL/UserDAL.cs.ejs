@@ -1,0 +1,503 @@
+using System;
+using System.Data;
+<$ if (config.database === 'sqlserver') { $>
+using System.Data.SqlClient;
+<$ } else { $>
+using MySql.Data.MySqlClient;
+<$ } $>
+<$ if (config.modules.passwordEncryption) { $>
+using <$= projectName $>.Common;
+<$ } $>
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.DAL
+{
+    public class UserDAL
+    {
+        public User GetUserByUsername(string username)
+        {
+            string sql = "SELECT * FROM Users WHERE Username = @Username AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@Username", username)
+            };
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, parameters);
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@Username", username)
+            };
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, parameters);
+<$ } $>
+            if (dt.Rows.Count > 0)
+            {
+                DataRow row = dt.Rows[0];
+                return new User
+                {
+                    UserId = Convert.ToInt32(row["UserId"]),
+                    Username = row["Username"].ToString(),
+                    PasswordHash = row["PasswordHash"].ToString(),
+                    Salt = row["Salt"] != DBNull.Value ? row["Salt"].ToString() : null,
+                    Role = row["Role"].ToString(),
+                    Email = row["Email"] != DBNull.Value ? row["Email"].ToString() : null,
+                    Points = row["Points"] != DBNull.Value ? Convert.ToInt32(row["Points"]) : 0,
+                    Balance = row["Balance"] != DBNull.Value ? Convert.ToDecimal(row["Balance"]) : 0m,
+                    DiscountRate = row["DiscountRate"] != DBNull.Value ? Convert.ToDecimal(row["DiscountRate"]) : 1m,
+                    Avatar = row["Avatar"] != DBNull.Value ? row["Avatar"].ToString() : null,
+                    CreatedDate = Convert.ToDateTime(row["CreatedDate"]),
+                    ModifiedDate = Convert.ToDateTime(row["ModifiedDate"]),
+                    IsDeleted = Convert.ToBoolean(row["IsDeleted"])
+                };
+            }
+            return null;
+        }
+
+        public User GetUserById(int userId)
+        {
+            string sql = "SELECT * FROM Users WHERE UserId = @UserId AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@UserId", userId)
+            };
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, parameters);
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@UserId", userId)
+            };
+            DataTable dt = SqlHelper.ExecuteDataTable(sql, parameters);
+<$ } $>
+            if (dt.Rows.Count > 0)
+            {
+                DataRow row = dt.Rows[0];
+                return new User
+                {
+                    UserId = Convert.ToInt32(row["UserId"]),
+                    Username = row["Username"].ToString(),
+                    PasswordHash = row["PasswordHash"].ToString(),
+                    Salt = row["Salt"] != DBNull.Value ? row["Salt"].ToString() : null,
+                    Role = row["Role"].ToString(),
+                    Email = row["Email"] != DBNull.Value ? row["Email"].ToString() : null,
+                    Points = row["Points"] != DBNull.Value ? Convert.ToInt32(row["Points"]) : 0,
+                    Balance = row["Balance"] != DBNull.Value ? Convert.ToDecimal(row["Balance"]) : 0m,
+                    DiscountRate = row["DiscountRate"] != DBNull.Value ? Convert.ToDecimal(row["DiscountRate"]) : 1m,
+                    Avatar = row["Avatar"] != DBNull.Value ? row["Avatar"].ToString() : null,
+                    CreatedDate = Convert.ToDateTime(row["CreatedDate"]),
+                    ModifiedDate = Convert.ToDateTime(row["ModifiedDate"]),
+                    IsDeleted = Convert.ToBoolean(row["IsDeleted"])
+                };
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 后台按用户名或邮箱搜索用户。
+        /// </summary>
+        public DataTable SearchUsers(string keyword)
+        {
+            string sql = "SELECT * FROM Users WHERE IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = null;
+<$ } else { $>
+            MySqlParameter[] parameters = null;
+<$ } $>
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += " AND (Username LIKE @Keyword OR Email LIKE @Keyword)";
+<$ if (config.database === 'sqlserver') { $>
+                parameters = new[] { new SqlParameter("@Keyword", "%" + keyword.Trim() + "%") };
+<$ } else { $>
+                parameters = new[] { new MySqlParameter("@Keyword", "%" + keyword.Trim() + "%") };
+<$ } $>
+            }
+
+            sql += " ORDER BY CreatedDate DESC";
+            return SqlHelper.ExecuteDataTable(sql, parameters);
+        }
+
+        /// <summary>
+        /// 软删除用户。
+        /// </summary>
+        public bool DeleteUser(int userId)
+        {
+            string sql = "UPDATE Users SET IsDeleted = 1 WHERE UserId = @UserId";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@UserId", userId)) > 0;
+<$ } else { $>
+            return SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@UserId", userId)) > 0;
+<$ } $>
+        }
+
+        public bool DeleteUser(int userId, int? deletedBy)
+        {
+<$ if (config.modules.recycleBin) { $>
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+<$ if (config.database === 'sqlserver') { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT Username FROM Users WHERE UserId = @UserId AND IsDeleted = 0",
+                    new SqlParameter("@UserId", userId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Users SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE UserId = @UserId AND IsDeleted = 0",
+                    new SqlParameter("@UserId", userId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, GETDATE(), 0)",
+                    new SqlParameter("@TableName", "Users"),
+                    new SqlParameter("@RecordId", userId),
+                    new SqlParameter("@RecordSummary", summary.ToString()),
+                    new SqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } else { $>
+                object summary = SqlHelper.ExecuteScalar(conn, transaction,
+                    "SELECT Username FROM Users WHERE UserId = @UserId AND IsDeleted = 0",
+                    new MySqlParameter("@UserId", userId));
+                if (summary == null || summary == DBNull.Value) return false;
+                int affected = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE Users SET IsDeleted = 1, ModifiedDate = NOW() WHERE UserId = @UserId AND IsDeleted = 0",
+                    new MySqlParameter("@UserId", userId));
+                if (affected <= 0) return false;
+                SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "INSERT INTO RecycleBin (TableName, RecordId, RecordSummary, DeletedBy, DeletedDate, IsDeleted) VALUES (@TableName, @RecordId, @RecordSummary, @DeletedBy, NOW(), 0)",
+                    new MySqlParameter("@TableName", "Users"),
+                    new MySqlParameter("@RecordId", userId),
+                    new MySqlParameter("@RecordSummary", summary.ToString()),
+                    new MySqlParameter("@DeletedBy", (object)deletedBy ?? DBNull.Value));
+<$ } $>
+                return true;
+            });
+<$ } else { $>
+            return DeleteUser(userId);
+<$ } $>
+        }
+
+        /// <summary>
+        /// 两层架构下供 Web 层直接校验用户登录。
+        /// </summary>
+        public User Login(string username, string password)
+        {
+            User user = GetUserByUsername(username);
+            if (user == null)
+            {
+                return null;
+            }
+
+<$ if (config.modules.passwordEncryption) { $>
+            return SecurityHelper.VerifyPassword(password, user.Salt, user.PasswordHash) ? user : null;
+<$ } else { $>
+            return user.PasswordHash == password ? user : null;
+<$ } $>
+        }
+
+        public bool InsertUser(User user)
+        {
+            string sql = @"INSERT INTO Users (Username, PasswordHash, Salt, Role, Email) 
+                           VALUES (@Username, @PasswordHash, @Salt, @Role, @Email)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@Username", user.Username),
+                new SqlParameter("@PasswordHash", user.PasswordHash),
+                new SqlParameter("@Salt", (object)user.Salt ?? DBNull.Value),
+                new SqlParameter("@Role", user.Role),
+                new SqlParameter("@Email", (object)user.Email ?? DBNull.Value)
+            };
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@Username", user.Username),
+                new MySqlParameter("@PasswordHash", user.PasswordHash),
+                new MySqlParameter("@Salt", (object)user.Salt ?? DBNull.Value),
+                new MySqlParameter("@Role", user.Role),
+                new MySqlParameter("@Email", (object)user.Email ?? DBNull.Value)
+            };
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+<$ } $>
+        }
+
+        <$ if (config.modules.favorites) { $>
+        public bool IsFavorite(int userId, int productId)
+        {
+            string sql = "SELECT COUNT(1) FROM UserFavorites WHERE UserId = @UserId AND ProductId = @ProductId AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+            object result = SqlHelper.ExecuteScalar(sql,
+                new SqlParameter("@UserId", userId),
+                new SqlParameter("@ProductId", productId));
+<$ } else { $>
+            object result = SqlHelper.ExecuteScalar(sql,
+                new MySqlParameter("@UserId", userId),
+                new MySqlParameter("@ProductId", productId));
+<$ } $>
+            return result != null && result != DBNull.Value && Convert.ToInt32(result) > 0;
+        }
+
+        public bool AddFavorite(int userId, int productId)
+        {
+            string checkSql = "SELECT COUNT(1) FROM UserFavorites WHERE UserId = @UserId AND ProductId = @ProductId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter userParam = new SqlParameter("@UserId", userId);
+            SqlParameter productParam = new SqlParameter("@ProductId", productId);
+            object exists = SqlHelper.ExecuteScalar(checkSql, userParam, productParam);
+            if (exists != null && exists != DBNull.Value && Convert.ToInt32(exists) > 0)
+            {
+                return SqlHelper.ExecuteNonQuery(
+                    "UPDATE UserFavorites SET IsDeleted = 0, ModifiedDate = GETDATE() WHERE UserId = @UserId AND ProductId = @ProductId",
+                    userParam,
+                    productParam) > 0;
+            }
+            string sql = "INSERT INTO UserFavorites (UserId, ProductId) VALUES (@UserId, @ProductId)";
+            SqlParameter[] parameters = { userParam, productParam };
+<$ } else { $>
+            MySqlParameter userParam = new MySqlParameter("@UserId", userId);
+            MySqlParameter productParam = new MySqlParameter("@ProductId", productId);
+            object exists = SqlHelper.ExecuteScalar(checkSql, userParam, productParam);
+            if (exists != null && exists != DBNull.Value && Convert.ToInt32(exists) > 0)
+            {
+                return SqlHelper.ExecuteNonQuery(
+                    "UPDATE UserFavorites SET IsDeleted = 0, ModifiedDate = NOW() WHERE UserId = @UserId AND ProductId = @ProductId",
+                    userParam,
+                    productParam) > 0;
+            }
+            string sql = "INSERT INTO UserFavorites (UserId, ProductId) VALUES (@UserId, @ProductId)";
+            MySqlParameter[] parameters = { userParam, productParam };
+<$ } $>
+            return SqlHelper.ExecuteNonQuery(sql, parameters) > 0;
+        }
+
+        public bool RemoveFavorite(int userId, int productId)
+        {
+<$ if (config.database === 'sqlserver') { $>
+            string sql = "UPDATE UserFavorites SET IsDeleted = 1, ModifiedDate = GETDATE() WHERE UserId = @UserId AND ProductId = @ProductId AND IsDeleted = 0";
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@UserId", userId),
+                new SqlParameter("@ProductId", productId)) > 0;
+<$ } else { $>
+            string sql = "UPDATE UserFavorites SET IsDeleted = 1, ModifiedDate = NOW() WHERE UserId = @UserId AND ProductId = @ProductId AND IsDeleted = 0";
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@UserId", userId),
+                new MySqlParameter("@ProductId", productId)) > 0;
+<$ } $>
+        }
+
+        public DataTable GetUserFavorites(int userId)
+        {
+            string sql = @"SELECT f.*, p.ProductName, p.Price
+                           FROM UserFavorites f
+                           INNER JOIN Products p ON f.ProductId = p.ProductId
+                           WHERE f.UserId = @UserId AND f.IsDeleted = 0
+                           ORDER BY f.CreatedDate DESC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql, new SqlParameter("@UserId", userId));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@UserId", userId));
+<$ } $>
+        }
+        <$ } $>
+
+        <$ if (config.modules.browsingHistory) { $>
+        public void AddBrowseHistory(int? userId, string sessionId, int productId)
+        {
+            string sql = "INSERT INTO BrowseHistory (UserId, SessionId, ProductId) VALUES (@UserId, @SessionId, @ProductId)";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@UserId", (object)userId ?? DBNull.Value),
+                new SqlParameter("@SessionId", (object)sessionId ?? DBNull.Value),
+                new SqlParameter("@ProductId", productId)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@UserId", (object)userId ?? DBNull.Value),
+                new MySqlParameter("@SessionId", (object)sessionId ?? DBNull.Value),
+                new MySqlParameter("@ProductId", productId)
+            };
+<$ } $>
+            SqlHelper.ExecuteNonQuery(sql, parameters);
+        }
+
+        public DataTable GetBrowseHistory(int userId)
+        {
+            string sql = @"SELECT h.*, p.ProductName
+                           FROM BrowseHistory h
+                           INNER JOIN Products p ON h.ProductId = p.ProductId
+                           WHERE h.UserId = @UserId AND h.IsDeleted = 0
+                           ORDER BY h.ViewedDate DESC";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteDataTable(sql, new SqlParameter("@UserId", userId));
+<$ } else { $>
+            return SqlHelper.ExecuteDataTable(sql, new MySqlParameter("@UserId", userId));
+<$ } $>
+        }
+        <$ } $>
+
+<$ if (config.userSystem === 'three-types') { $>
+        /// <summary>
+        /// 提交商家入驻申请。
+        /// </summary>
+        public bool SubmitMerchantApplication(int userId, string storeName, string contactName, string contactPhone, string description)
+        {
+            string sql = @"INSERT INTO MerchantApplications (UserId, StoreName, ContactName, ContactPhone, Description)
+                           VALUES (@UserId, @StoreName, @ContactName, @ContactPhone, @Description)";
+<$ if (config.database === 'sqlserver') { $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@UserId", userId),
+                new SqlParameter("@StoreName", storeName),
+                new SqlParameter("@ContactName", contactName),
+                new SqlParameter("@ContactPhone", contactPhone),
+                new SqlParameter("@Description", (object)description ?? DBNull.Value)) > 0;
+<$ } else { $>
+            return SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@UserId", userId),
+                new MySqlParameter("@StoreName", storeName),
+                new MySqlParameter("@ContactName", contactName),
+                new MySqlParameter("@ContactPhone", contactPhone),
+                new MySqlParameter("@Description", (object)description ?? DBNull.Value)) > 0;
+<$ } $>
+        }
+
+        /// <summary>
+        /// 查询商家入驻申请列表。
+        /// </summary>
+        public DataTable GetMerchantApplications()
+        {
+            string sql = @"SELECT a.*, u.Username
+                           FROM MerchantApplications a
+                           INNER JOIN Users u ON a.UserId = u.UserId AND u.IsDeleted = 0
+                           WHERE a.IsDeleted = 0
+                           ORDER BY a.CreatedDate DESC";
+            return SqlHelper.ExecuteQuery(sql);
+        }
+
+        /// <summary>
+        /// 审核商家入驻申请；审核通过时同步把用户角色改为 Merchant。
+        /// </summary>
+        public bool ReviewMerchantApplication(int applicationId, string status)
+        {
+            return SqlHelper.ExecuteInTransaction((conn, transaction) =>
+            {
+                string getSql = "SELECT UserId FROM MerchantApplications WHERE ApplicationId = @ApplicationId AND IsDeleted = 0";
+<$ if (config.database === 'sqlserver') { $>
+                object userIdObj = SqlHelper.ExecuteScalar(conn, transaction, getSql, new SqlParameter("@ApplicationId", applicationId));
+                int changed = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE MerchantApplications SET Status=@Status, ModifiedDate=GETDATE() WHERE ApplicationId=@ApplicationId AND IsDeleted = 0",
+                    new SqlParameter("@Status", status),
+                    new SqlParameter("@ApplicationId", applicationId));
+                if (changed <= 0) return false;
+                if (status == "Approved" && userIdObj != null && userIdObj != DBNull.Value)
+                {
+                    SqlHelper.ExecuteNonQuery(conn, transaction,
+                        "UPDATE Users SET Role='Merchant', ModifiedDate=GETDATE() WHERE UserId=@UserId AND IsDeleted = 0",
+                        new SqlParameter("@UserId", Convert.ToInt32(userIdObj)));
+                }
+<$ } else { $>
+                object userIdObj = SqlHelper.ExecuteScalar(conn, transaction, getSql, new MySqlParameter("@ApplicationId", applicationId));
+                int changed = SqlHelper.ExecuteNonQuery(conn, transaction,
+                    "UPDATE MerchantApplications SET Status=@Status, ModifiedDate=NOW() WHERE ApplicationId=@ApplicationId AND IsDeleted = 0",
+                    new MySqlParameter("@Status", status),
+                    new MySqlParameter("@ApplicationId", applicationId));
+                if (changed <= 0) return false;
+                if (status == "Approved" && userIdObj != null && userIdObj != DBNull.Value)
+                {
+                    SqlHelper.ExecuteNonQuery(conn, transaction,
+                        "UPDATE Users SET Role='Merchant', ModifiedDate=NOW() WHERE UserId=@UserId AND IsDeleted = 0",
+                        new MySqlParameter("@UserId", Convert.ToInt32(userIdObj)));
+                }
+<$ } $>
+                return true;
+            });
+        }
+
+<$ } $>
+
+        /// <summary>
+        /// 更新用户密码（找回密码流程使用）。
+        /// </summary>
+        public void UpdatePassword(int userId, string passwordHash, string salt)
+        {
+            string sql = "UPDATE Users SET PasswordHash = @PasswordHash, Salt = @Salt, ModifiedDate = <$= config.database === 'sqlserver' ? 'GETDATE()' : 'NOW()' $> WHERE UserId = @UserId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@PasswordHash", passwordHash),
+                new SqlParameter("@Salt", (object)salt ?? DBNull.Value),
+                new SqlParameter("@UserId", userId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@PasswordHash", passwordHash),
+                new MySqlParameter("@Salt", (object)salt ?? DBNull.Value),
+                new MySqlParameter("@UserId", userId));
+<$ } $>
+        }
+
+        /// <summary>
+        /// 更新用户个人资料（邮箱、头像）。
+        /// </summary>
+        public void UpdateProfile(int userId, string email, string avatar)
+        {
+            string sql = @"UPDATE Users SET Email = @Email, Avatar = @Avatar, ModifiedDate = <$= config.database === 'sqlserver' ? 'GETDATE()' : 'NOW()' $>
+                           WHERE UserId = @UserId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new SqlParameter("@Email", (object)email ?? DBNull.Value),
+                new SqlParameter("@Avatar", (object)avatar ?? DBNull.Value),
+                new SqlParameter("@UserId", userId));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@Email", (object)email ?? DBNull.Value),
+                new MySqlParameter("@Avatar", (object)avatar ?? DBNull.Value),
+                new MySqlParameter("@UserId", userId));
+<$ } $>
+        }
+
+        public void AddPoints(int userId, int points)
+        {
+            string sql = "UPDATE Users SET Points = Points + @Points WHERE UserId = @UserId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlParameter[] parameters = {
+                new SqlParameter("@UserId", userId),
+                new SqlParameter("@Points", points)
+            };
+<$ } else { $>
+            MySqlParameter[] parameters = {
+                new MySqlParameter("@UserId", userId),
+                new MySqlParameter("@Points", points)
+            };
+<$ } $>
+            SqlHelper.ExecuteNonQuery(sql, parameters);
+        }
+
+        /// <summary>
+        /// 给用户增加余额（充值）。
+        /// </summary>
+        public void AddBalance(int userId, decimal amount)
+        {
+            string sql = "UPDATE Users SET Balance = Balance + @Amount WHERE UserId = @UserId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@UserId", userId), new SqlParameter("@Amount", amount));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@UserId", userId), new MySqlParameter("@Amount", amount));
+<$ } $>
+        }
+
+        /// <summary>
+        /// 扣除用户余额（消费）。
+        /// </summary>
+        public void DeductBalance(int userId, decimal amount)
+        {
+            string sql = "UPDATE Users SET Balance = Balance - @Amount WHERE UserId = @UserId AND Balance >= @Amount";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@UserId", userId), new SqlParameter("@Amount", amount));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@UserId", userId), new MySqlParameter("@Amount", amount));
+<$ } $>
+        }
+
+        /// <summary>
+        /// 设置用户折扣率，例如 0.95 表示 95 折。
+        /// </summary>
+        public void SetDiscountRate(int userId, decimal rate)
+        {
+            string sql = "UPDATE Users SET DiscountRate = @Rate WHERE UserId = @UserId";
+<$ if (config.database === 'sqlserver') { $>
+            SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@UserId", userId), new SqlParameter("@Rate", rate));
+<$ } else { $>
+            SqlHelper.ExecuteNonQuery(sql, new MySqlParameter("@UserId", userId), new MySqlParameter("@Rate", rate));
+<$ } $>
+        }
+    }
+}

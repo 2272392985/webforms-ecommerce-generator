@@ -1,0 +1,31 @@
+# <$= projectName $>
+
+这是由 ASP.NET WebForms 商城网站通用代码生成器生成的解决方案。
+
+## 技术栈
+- ASP.NET WebForms, .NET Framework 4.7.2
+- 架构模式：<$= config.architecture === 'three-layer' ? '标准三层架构' : '简单两层架构兼容模式' $>
+- 数据库：<$= config.database === 'sqlserver' ? 'SQL Server 2012+' : 'MySQL 8.0.42' $>
+- 身份认证：FormsAuthentication
+- 前端：原生 HTML5/CSS3/JavaScript，无 Bootstrap
+
+## 运行步骤
+1. 使用 Visual Studio 打开 `<$= projectName $>.sln`。
+2. 执行 `Database` 目录下对应数据库脚本，创建表和测试数据。
+3. 修改 `Web/Web.config` 中的 `DefaultConnection`。
+4. 还原依赖并编译：
+
+```powershell
+msbuild .\<$= projectName $>.sln /restore /p:Configuration=Debug /p:Platform="Any CPU"
+```
+
+5. 将 `Web` 项目设为启动项目，按 F5 运行。
+
+## 默认账号
+- 管理员：admin / admin123
+- 消费者：customer / 123456
+
+## 说明
+- 启用客服模块时，项目通过 SignalR 2.x 和 OWIN 提供实时聊天入口。
+- 启用图表模块时，后台仪表盘使用本地 `Scripts/chart.min.js`，不依赖 CDN。
+- 数据导出使用 HTML Excel 兼容格式，不依赖 Office COM 组件。

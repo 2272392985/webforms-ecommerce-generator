@@ -1,0 +1,79 @@
+<$ if (config.modules.emailNotification) { $>
+<%@ Page Title="邮件模板" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="EmailTemplates.aspx.cs" Inherits="<$= projectName $>.Web.Admin.EmailTemplates" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">邮件模板</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card form-shell">
+        <asp:HiddenField ID="hfTemplateId" runat="server" />
+
+        <div class="section-head">
+            <h3>模板维护</h3>
+            <p>邮件模板页既能筛选模板，也能在同页创建和编辑模板内容。现在它和后台其他混合页使用同一套表单结构。</p>
+        </div>
+
+        <div class="form-section">
+            <h4>筛选模板</h4>
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索模板编码或标题"></asp:TextBox>
+                </div>
+                <div class="toolbar-actions">
+                    <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                    <asp:Button ID="btnResetSearch" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnResetSearch_Click" CausesValidation="false" />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>编辑模板</h4>
+            <div class="form-grid form-grid-2">
+                <div class="form-group">
+                    <label>模板编码</label>
+                    <asp:TextBox ID="txtTemplateCode" runat="server" CssClass="form-control"></asp:TextBox>
+                </div>
+                <div class="form-group">
+                    <label>标题</label>
+                    <asp:TextBox ID="txtSubject" runat="server" CssClass="form-control"></asp:TextBox>
+                </div>
+            </div>
+            <div class="form-group" style="margin-top: 18px;">
+                <label>正文</label>
+                <asp:TextBox ID="txtBody" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="6"></asp:TextBox>
+            </div>
+
+            <div class="panel-actions">
+                <asp:Button ID="btnReset" runat="server" Text="取消" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+                <asp:Button ID="btnSave" runat="server" Text="保存" CssClass="btn" OnClick="btnSave_Click" />
+            </div>
+            <asp:Label ID="lblMessage" runat="server" CssClass="message"></asp:Label>
+        </div>
+
+        <div class="form-section">
+            <h4>模板列表</h4>
+            <asp:GridView ID="gvTemplates" runat="server" AutoGenerateColumns="False" CssClass="table"
+                DataKeyNames="TemplateId" AllowPaging="True" PageSize="10"
+                OnRowCommand="gvTemplates_RowCommand" OnRowDeleting="gvTemplates_RowDeleting"
+                OnPageIndexChanging="gvTemplates_PageIndexChanging" style="margin-top:24px;">
+                <Columns>
+                    <asp:BoundField DataField="TemplateCode" HeaderText="编码" />
+                    <asp:BoundField DataField="Subject" HeaderText="标题" />
+                    <asp:BoundField DataField="ModifiedDate" HeaderText="更新时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                    <asp:TemplateField HeaderText="操作">
+                        <ItemTemplate>
+                            <div class="action-group">
+                                <asp:LinkButton ID="btnEdit" runat="server" CommandName="EditTemplate" CommandArgument='<%# Eval("TemplateId") %>' Text="编辑" CssClass="btn btn-sm btn-action-soft"></asp:LinkButton>
+                                <asp:LinkButton ID="btnDelete" runat="server" CommandName="Delete" Text="删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除该邮件模板吗？');"></asp:LinkButton>
+                            </div>
+                        </ItemTemplate>
+                    </asp:TemplateField>
+                </Columns>
+                <PagerStyle CssClass="pagination" />
+                <EmptyDataTemplate>
+                    <div class="empty-row">暂无邮件模板</div>
+                </EmptyDataTemplate>
+            </asp:GridView>
+        </div>
+    </div>
+</asp:Content>
+<$ } $>

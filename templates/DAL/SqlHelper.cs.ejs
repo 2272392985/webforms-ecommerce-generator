@@ -1,0 +1,132 @@
+using System;
+using System.Configuration;
+using System.Data;
+using System.Data.SqlClient;
+
+namespace <$= projectName $>.DAL
+{
+    public static class SqlHelper
+    {
+        private static readonly string connectionString = ConfigurationManager.ConnectionStrings["DefaultConnection"].ConnectionString;
+
+        public static int ExecuteNonQuery(string cmdText, params SqlParameter[] parameters)
+        {
+            DatabaseBootstrapper.EnsureDatabase();
+            using (SqlConnection conn = new SqlConnection(connectionString))
+            {
+                using (SqlCommand cmd = new SqlCommand(cmdText, conn))
+                {
+                    cmd.CommandType = CommandType.Text;
+                    if (parameters != null) cmd.Parameters.AddRange(parameters);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        public static object ExecuteScalar(string cmdText, params SqlParameter[] parameters)
+        {
+            DatabaseBootstrapper.EnsureDatabase();
+            using (SqlConnection conn = new SqlConnection(connectionString))
+            {
+                using (SqlCommand cmd = new SqlCommand(cmdText, conn))
+                {
+                    cmd.CommandType = CommandType.Text;
+                    if (parameters != null) cmd.Parameters.AddRange(parameters);
+                    conn.Open();
+                    return cmd.ExecuteScalar();
+                }
+            }
+        }
+
+        public static DataTable ExecuteDataTable(string cmdText, params SqlParameter[] parameters)
+        {
+            DatabaseBootstrapper.EnsureDatabase();
+            using (SqlConnection conn = new SqlConnection(connectionString))
+            {
+                using (SqlCommand cmd = new SqlCommand(cmdText, conn))
+                {
+                    cmd.CommandType = CommandType.Text;
+                    if (parameters != null) cmd.Parameters.AddRange(parameters);
+                    using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+                    {
+                        DataTable dt = new DataTable();
+                        da.Fill(dt);
+                        return dt;
+                    }
+                }
+            }
+        }
+
+        public static DataTable ExecuteQuery(string cmdText, params SqlParameter[] parameters)
+        {
+            return ExecuteDataTable(cmdText, parameters);
+        }
+
+        public static bool ExecuteInTransaction(Func<IDbConnection, IDbTransaction, bool> action)
+        {
+            DatabaseBootstrapper.EnsureDatabase();
+            using (SqlConnection conn = new SqlConnection(connectionString))
+            {
+                conn.Open();
+                using (SqlTransaction transaction = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        bool success = action(conn, transaction);
+                        if (success)
+                        {
+                            transaction.Commit();
+                        }
+                        else
+                        {
+                            transaction.Rollback();
+                        }
+                        return success;
+                    }
+                    catch
+                    {
+                        transaction.Rollback();
+                        throw;
+                    }
+                }
+            }
+        }
+
+        public static int ExecuteNonQuery(IDbConnection conn, IDbTransaction transaction, string cmdText, params IDataParameter[] parameters)
+        {
+            using (IDbCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = cmdText;
+                cmd.CommandType = CommandType.Text;
+                cmd.Transaction = transaction;
+                if (parameters != null)
+                {
+                    foreach (IDataParameter parameter in parameters)
+                    {
+                        cmd.Parameters.Add(parameter);
+                    }
+                }
+                return cmd.ExecuteNonQuery();
+            }
+        }
+
+        public static object ExecuteScalar(IDbConnection conn, IDbTransaction transaction, string cmdText, params IDataParameter[] parameters)
+        {
+            using (IDbCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = cmdText;
+                cmd.CommandType = CommandType.Text;
+                cmd.Transaction = transaction;
+                if (parameters != null)
+                {
+                    foreach (IDataParameter parameter in parameters)
+                    {
+                        cmd.Parameters.Add(parameter);
+                    }
+                }
+                return cmd.ExecuteScalar();
+            }
+        }
+    }
+}

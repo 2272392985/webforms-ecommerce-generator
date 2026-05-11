@@ -1,0 +1,409 @@
+-- MySQL Schema for <$= projectName $>
+
+CREATE DATABASE IF NOT EXISTS `<$= projectName $>` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `<$= projectName $>`;
+
+CREATE TABLE `Users` (
+    `UserId` INT AUTO_INCREMENT PRIMARY KEY,
+    `Username` VARCHAR(50) NOT NULL UNIQUE,
+    `PasswordHash` VARCHAR(256) NOT NULL,
+    `Salt` VARCHAR(50) NULL,
+    `Role` VARCHAR(20) NOT NULL,
+    `Email` VARCHAR(100),
+    `Points` INT NOT NULL DEFAULT 0,
+    `Balance` DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+    `DiscountRate` DECIMAL(18,4) NOT NULL DEFAULT 1.0000,
+    `Avatar` VARCHAR(500) NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `Categories` (
+    `CategoryId` INT AUTO_INCREMENT PRIMARY KEY,
+    `CategoryName` VARCHAR(100) NOT NULL,
+    `ParentId` INT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `Products` (
+    `ProductId` INT AUTO_INCREMENT PRIMARY KEY,
+    `CategoryId` INT NOT NULL,
+    `ProductName` VARCHAR(200) NOT NULL,
+    `Description` TEXT,
+    `Price` DECIMAL(18,2) NOT NULL,
+    `Stock` INT NOT NULL DEFAULT 0,
+<$ if (config.userSystem === 'three-types') { $>
+    `MerchantId` INT NULL,
+<$ } $>
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `ProductSkus` (
+    `SkuId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ProductId` INT NOT NULL,
+    `SkuName` VARCHAR(100) NOT NULL,
+    `Price` DECIMAL(18,2) NOT NULL,
+    `Stock` INT NOT NULL DEFAULT 0,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `ProductImages` (
+    `ImageId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ProductId` INT NOT NULL,
+    `ImageUrl` VARCHAR(500) NOT NULL,
+    `SortOrder` INT NOT NULL DEFAULT 0,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+<$ if (config.modules.shoppingCart) { $>
+CREATE TABLE `CartItems` (
+    `CartItemId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NULL,
+    `SessionId` VARCHAR(100) NULL,
+    `ProductId` INT NOT NULL,
+    `SkuId` INT NULL,
+    `Quantity` INT NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+CREATE TABLE `Orders` (
+    `OrderId` INT AUTO_INCREMENT PRIMARY KEY,
+    `OrderNo` VARCHAR(50) NOT NULL UNIQUE,
+    `UserId` INT NOT NULL,
+    `TotalAmount` DECIMAL(18,2) NOT NULL,
+    `Status` VARCHAR(20) NOT NULL,
+    `TrackingCompany` VARCHAR(100) NULL,
+    `TrackingNumber` VARCHAR(100) NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `OrderItems` (
+    `OrderItemId` INT AUTO_INCREMENT PRIMARY KEY,
+    `OrderId` INT NOT NULL,
+    `ProductId` INT NOT NULL,
+    `SkuId` INT NULL,
+    `Quantity` INT NOT NULL,
+    `UnitPrice` DECIMAL(18,2) NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `UserAddresses` (
+    `AddressId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NOT NULL,
+    `ReceiverName` VARCHAR(50) NOT NULL,
+    `Phone` VARCHAR(20) NOT NULL,
+    `AddressDetail` VARCHAR(500) NOT NULL,
+    `IsDefault` TINYINT(1) NOT NULL DEFAULT 0,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `OrderAddress` (
+    `OrderAddressId` INT AUTO_INCREMENT PRIMARY KEY,
+    `OrderId` INT NOT NULL,
+    `ReceiverName` VARCHAR(50) NOT NULL,
+    `Phone` VARCHAR(20) NOT NULL,
+    `AddressDetail` VARCHAR(500) NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `SiteSettings` (
+    `SettingId` INT AUTO_INCREMENT PRIMARY KEY,
+    `SettingKey` VARCHAR(100) NOT NULL UNIQUE,
+    `SettingValue` TEXT,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+<$ if (config.userSystem === 'three-types') { $>
+CREATE TABLE `MerchantApplications` (
+    `ApplicationId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NOT NULL,
+    `StoreName` VARCHAR(100) NOT NULL,
+    `ContactName` VARCHAR(50) NOT NULL,
+    `ContactPhone` VARCHAR(30) NOT NULL,
+    `Description` TEXT NULL,
+    `Status` VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    `ReviewNote` VARCHAR(500) NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.homeCarousel) { $>
+CREATE TABLE `Slides` (
+    `SlideId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ImageUrl` VARCHAR(500) NOT NULL,
+    `LinkUrl` VARCHAR(500) NULL,
+    `SortOrder` INT NOT NULL DEFAULT 0,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.floorModules) { $>
+CREATE TABLE `FeaturedProducts` (
+    `FeaturedId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ProductId` INT NOT NULL,
+    `Type` VARCHAR(50) NOT NULL,
+    `SortOrder` INT NOT NULL DEFAULT 0,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.productReviews) { $>
+CREATE TABLE `ProductReviews` (
+    `ReviewId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ProductId` INT NOT NULL,
+    `UserId` INT NOT NULL,
+    `Rating` INT NOT NULL,
+    `Comment` TEXT,
+    `Reply` TEXT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.signalRChat) { $>
+CREATE TABLE `ChatSessions` (
+    `SessionId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NOT NULL,
+    `MerchantId` INT NULL,
+    `ProductId` INT NULL,
+    `Status` VARCHAR(20) NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `ChatMessages` (
+    `MessageId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ChatSessionId` INT NOT NULL,
+    `SenderId` INT NOT NULL,
+    `ReceiverId` INT NULL,
+    `Content` TEXT NOT NULL,
+    `IsRead` TINYINT(1) NOT NULL DEFAULT 0,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.coupons) { $>
+CREATE TABLE `Coupons` (
+    `CouponId` INT AUTO_INCREMENT PRIMARY KEY,
+    `CouponCode` VARCHAR(50) NOT NULL UNIQUE,
+    `DiscountAmount` DECIMAL(18,2) NOT NULL,
+    `MinOrderAmount` DECIMAL(18,2) NOT NULL,
+    `ValidFrom` DATETIME NOT NULL,
+    `ValidTo` DATETIME NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `UserCoupons` (
+    `UserCouponId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NOT NULL,
+    `CouponId` INT NOT NULL,
+    `Status` VARCHAR(20) NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `OrderCoupons` (
+    `OrderCouponId` INT AUTO_INCREMENT PRIMARY KEY,
+    `OrderId` INT NOT NULL,
+    `CouponId` INT NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.emailNotification) { $>
+CREATE TABLE `EmailTemplates` (
+    `TemplateId` INT AUTO_INCREMENT PRIMARY KEY,
+    `TemplateCode` VARCHAR(50) NOT NULL UNIQUE,
+    `Subject` VARCHAR(200) NOT NULL,
+    `Body` TEXT NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `EmailLogs` (
+    `LogId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ToEmail` VARCHAR(100) NOT NULL,
+    `Subject` VARCHAR(200) NOT NULL,
+    `Body` TEXT NOT NULL,
+    `IsSuccess` TINYINT(1) NOT NULL DEFAULT 0,
+    `ErrorMessage` VARCHAR(500) NULL,
+    `SentDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.favorites) { $>
+CREATE TABLE `UserFavorites` (
+    `FavoriteId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NOT NULL,
+    `ProductId` INT NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+CREATE TABLE `SalesHistory` (
+    `RecordId` INT AUTO_INCREMENT PRIMARY KEY,
+    `ProductId` INT NOT NULL,
+    `Quantity` INT NOT NULL DEFAULT 0,
+    `Revenue` DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+    `SaleDate` DATE NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE `StockLog` (
+    `LogId` INT AUTO_INCREMENT PRIMARY KEY,
+    `OrderNo` VARCHAR(50) NOT NULL,
+    `ChangeType` VARCHAR(20) NOT NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 订单状态变更日志
+CREATE TABLE `OrderStatusLog` (
+    `LogId` INT AUTO_INCREMENT PRIMARY KEY,
+    `OrderNo` VARCHAR(50) NOT NULL,
+    `FromStatus` VARCHAR(20) NULL,
+    `ToStatus` VARCHAR(20) NOT NULL,
+    `OperatorId` INT NULL,
+    `Remark` VARCHAR(500) NULL,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+<$ if (config.modules.notificationCenter) { $>
+CREATE TABLE `Notifications` (
+    `NotificationId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NOT NULL,
+    `Title` VARCHAR(200) NOT NULL,
+    `Content` VARCHAR(1000) NULL,
+    `Type` VARCHAR(30) NOT NULL,
+    `RelatedId` VARCHAR(100) NULL,
+    `IsRead` TINYINT(1) NOT NULL DEFAULT 0,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.recycleBin) { $>
+CREATE TABLE `RecycleBin` (
+    `RecycleId` INT AUTO_INCREMENT PRIMARY KEY,
+    `TableName` VARCHAR(100) NOT NULL,
+    `RecordId` INT NOT NULL,
+    `RecordSummary` VARCHAR(500) NULL,
+    `DeletedBy` INT NULL,
+    `DeletedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+<$ if (config.modules.browsingHistory) { $>
+CREATE TABLE `BrowseHistory` (
+    `HistoryId` INT AUTO_INCREMENT PRIMARY KEY,
+    `UserId` INT NULL,
+    `SessionId` VARCHAR(100) NULL,
+    `ProductId` INT NOT NULL,
+    `ViewedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `CreatedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ModifiedDate` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `IsDeleted` TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+<$ } $>
+
+-- Basic Data
+<$ if (config.modules.passwordEncryption) { $>
+INSERT INTO `Users` (`Username`, `PasswordHash`, `Salt`, `Role`, `Email`) VALUES
+('admin', '1874231b926c59046a635522e07001a4a822dfbfaa5cb1059c59c86d85239f80', 'SeedSaltAdmin2026', 'Admin', 'admin@example.com'),
+('customer', '53c645696c2f9ad7e58907af47de1d85144e29eec315c90d3f3335cdc7c21b0e', 'SeedSaltCustomer2026', 'Customer', 'customer@example.com')
+<$ if(config.userSystem==='three-types'){ $>,
+('merchant', 'cb8b7d25b5f002a88bd72e9c22dd5636a9a18b89868191d4f0bc9c1a26f8f027', 'SeedSaltMerchant2026', 'Merchant', 'merchant@example.com')
+<$ } $>;
+<$ } else { $>
+INSERT INTO `Users` (`Username`, `PasswordHash`, `Role`, `Email`) VALUES
+('admin', 'admin123', 'Admin', 'admin@example.com'),
+('customer', '123456', 'Customer', 'customer@example.com')
+<$ if(config.userSystem==='three-types'){ $>,
+('merchant', 'merchant123', 'Merchant', 'merchant@example.com')
+<$ } $>;
+<$ } $>
+INSERT INTO `Categories` (`CategoryName`) VALUES
+<$- seed.categoryInserts $>;
+INSERT INTO `SiteSettings` (`SettingKey`, `SettingValue`) VALUES
+('SiteName', '<$= projectName $>'),
+('CarouselCount', '3'),
+('FooterText', '<$= projectName $> 在线商城'),
+('PageSize', '10');
+
+-- Seed Products (<$= seed.themeName $> 主题)
+INSERT INTO `Products` (`CategoryId`, `ProductName`, `Description`, `Price`, `Stock`<$ if(config.userSystem==='three-types'){ $>,`MerchantId`<$ } $>) VALUES
+<$- seed.productInserts $>;
+
+INSERT INTO `ProductImages` (`ProductId`, `ImageUrl`, `SortOrder`) VALUES
+<$- seed.imageInserts $>;
+
+INSERT INTO `ProductSkus` (`ProductId`, `SkuName`, `Price`, `Stock`) VALUES
+<$- seed.skuInserts $>;
+
+<$ if (config.modules.homeCarousel) { $>
+INSERT INTO `Slides` (`ImageUrl`, `LinkUrl`, `SortOrder`) VALUES 
+('https://picsum.photos/1200/400?random=1', '#', 1),
+('https://picsum.photos/1200/400?random=2', '#', 2);
+<$ } $>
+
+<$ if (config.modules.coupons) { $>
+INSERT INTO `Coupons` (`CouponCode`, `DiscountAmount`, `MinOrderAmount`, `ValidFrom`, `ValidTo`)
+VALUES ('SAVE20', 20.00, 100.00, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 1 YEAR));
+<$ } $>
+
+<$ if (config.modules.emailNotification) { $>
+INSERT INTO `EmailTemplates` (`TemplateCode`, `Subject`, `Body`) VALUES
+('REGISTER_SUCCESS', '注册成功', '您好 {Username}，欢迎注册 {SiteName}。'),
+('ORDER_CREATED', '订单已创建', '您的订单 {OrderNo} 已创建，订单金额为 {Amount}。'),
+('ORDER_PAID', '订单支付成功', '您的订单 {OrderNo} 已支付成功，我们会尽快处理。'),
+('ORDER_SHIPPED', '订单已发货', '您的订单 {OrderNo} 已发货，物流公司：{TrackingCompany}，物流单号：{TrackingNumber}。'),
+('PASSWORD_RESET', '密码重置', '您好 {Username}，请点击以下链接重置密码：<a href="{ResetUrl}">{ResetUrl}</a>。链接1小时内有效。');
+<$ } $>

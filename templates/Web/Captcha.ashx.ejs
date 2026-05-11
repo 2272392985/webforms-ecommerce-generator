@@ -1,0 +1,60 @@
+<%@ WebHandler Language="C#" Class="<$= projectName $>.Web.Captcha" %>
+
+using System;
+using System.Web;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Web.SessionState;
+
+namespace <$= projectName $>.Web
+{
+    public class Captcha : IHttpHandler, IRequiresSessionState
+    {
+        public void ProcessRequest(HttpContext context)
+        {
+            context.Response.ContentType = "image/jpeg";
+            
+            // Generate random string
+            string code = GenerateRandomCode(4);
+            context.Session["CaptchaCode"] = code;
+
+            // Generate image
+            using (Bitmap bitmap = new Bitmap(100, 42))
+            {
+                using (Graphics g = Graphics.FromImage(bitmap))
+                {
+                    g.Clear(Color.White);
+                    Font font = new Font("Arial", 20, FontStyle.Bold);
+                    g.DrawString(code, font, Brushes.Black, 10, 5);
+                    
+                    // Add some noise (simplified)
+                    Random rand = new Random();
+                    for(int i = 0; i < 50; i++)
+                    {
+                        int x = rand.Next(bitmap.Width);
+                        int y = rand.Next(bitmap.Height);
+                        bitmap.SetPixel(x, y, Color.Gray);
+                    }
+                }
+                bitmap.Save(context.Response.OutputStream, ImageFormat.Jpeg);
+            }
+        }
+
+        private string GenerateRandomCode(int length)
+        {
+            string chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            Random rand = new Random();
+            char[] code = new char[length];
+            for (int i = 0; i < length; i++)
+            {
+                code[i] = chars[rand.Next(chars.Length)];
+            }
+            return new string(code);
+        }
+
+        public bool IsReusable
+        {
+            get { return false; }
+        }
+    }
+}

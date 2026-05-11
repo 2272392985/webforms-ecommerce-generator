@@ -1,0 +1,195 @@
+<%@ Page Title="商品详情" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="ProductDetail.aspx.cs" Inherits="<$= projectName $>.Web.ProductDetail" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .product-detail { display: flex; flex-wrap: wrap; gap: 40px; background: var(--white); padding: 40px; border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 20px; }
+        .product-image { flex: 1; min-width: 300px; }
+        .image-zoom { position: relative; overflow: hidden; border-radius: var(--radius); background: #f3f4f6; }
+        .image-zoom img { width: 100%; display: block; border-radius: var(--radius); transition: transform 0.2s ease; transform-origin: center; }
+        .image-zoom:hover img { transform: scale(1.6); }
+        .thumb-list { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+        .thumb-list a { display: block; border: 1px solid var(--border-color); border-radius: 4px; padding: 3px; }
+        .thumb-list img { width: 70px; height: 70px; object-fit: cover; display:block; }
+        .product-info { flex: 1; min-width: 300px; }
+        .product-info h1 { font-size: 2rem; color: var(--text-dark); margin-bottom: 20px; }
+        .product-info .price { font-size: 2.5rem; color: var(--secondary-color); font-weight: bold; margin-bottom: 20px; }
+        .product-info .desc { color: var(--text-light); line-height: 1.6; margin-bottom: 30px; }
+        .action-area { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+        .qty-input { width: 80px; padding: 10px; font-size: 1.2rem; text-align: center; border: 1px solid var(--border-color); border-radius: 4px; }
+        .btn-large { padding: 15px 40px; font-size: 1.2rem; }
+        .sku-panel { margin-bottom: 24px; }
+        .sku-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+        .sku-chip { min-width: 148px; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; cursor: pointer; text-align: left; transition: all 0.2s ease; }
+        .sku-chip:hover { border-color: var(--primary-color); box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
+        .sku-chip.is-selected { border-color: var(--primary-color); background: rgba(37, 99, 235, 0.06); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12); }
+        .sku-chip-name { display: block; font-size: 1rem; font-weight: 600; color: var(--text-dark); margin-bottom: 6px; }
+        .sku-chip-meta { display: block; font-size: 0.9rem; color: var(--text-light); }
+        .sku-summary { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: #f8fafc; color: var(--text-dark); }
+        .sku-summary strong { color: var(--secondary-color); }
+        .chat-float-btn { position: fixed; right: 22px; bottom: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 14px 18px; border-radius: 999px; box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18); z-index: 1001; }
+        @media (max-width: 768px) { .product-detail { padding: 24px; } }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="container">
+        <asp:Panel ID="pnlDetail" runat="server" CssClass="product-detail">
+            <div class="product-image">
+                <div class="image-zoom" id="imageZoom">
+                    <asp:Image ID="imgProduct" runat="server" />
+                </div>
+                <asp:Repeater ID="rptImages" runat="server">
+                    <HeaderTemplate><div class="thumb-list"></HeaderTemplate>
+                    <ItemTemplate>
+                        <a href="javascript:void(0)" onclick="setMainImage('<%# ResolveUrl(Convert.ToString(Eval("ImageUrl"))) %>')">
+                            <img data-src='<%# Eval("ImageUrl") %>' alt="商品图片" />
+                        </a>
+                    </ItemTemplate>
+                    <FooterTemplate></div></FooterTemplate>
+                </asp:Repeater>
+            </div>
+            <div class="product-info">
+                <h1><asp:Literal ID="litName" runat="server"></asp:Literal></h1>
+                <div class="price">¥<asp:Literal ID="litPrice" runat="server"></asp:Literal></div>
+                <div class="desc"><asp:Literal ID="litDesc" runat="server"></asp:Literal></div>
+                <p style="color: var(--text-light); margin-bottom: 20px;">库存：<asp:Literal ID="litStock" runat="server"></asp:Literal></p>
+                
+                <asp:Panel ID="pnlSkus" runat="server" Visible="false" CssClass="sku-panel">
+                    <h4>选择规格</h4>
+                    <asp:HiddenField ID="hfSelectedSkuId" runat="server" />
+                    <asp:Repeater ID="rptSkus" runat="server">
+                        <HeaderTemplate><div class="sku-grid"></HeaderTemplate>
+                        <ItemTemplate>
+                            <button
+                                type="button"
+                                class='sku-chip<%# Container.ItemIndex == 0 ? " is-selected" : "" %>'
+                                data-sku-id='<%# Eval("SkuId") %>'
+                                data-sku-name='<%# Eval("SkuName") %>'
+                                data-sku-price='<%# Eval("SkuPriceText") %>'
+                                data-sku-stock='<%# Eval("SkuStockText") %>'
+                                onclick="selectSkuOption(this)">
+                                <span class="sku-chip-name"><%# Eval("SkuName") %></span>
+                                <span class="sku-chip-meta">¥<%# Eval("SkuPriceText") %> · 库存<%# Eval("SkuStockText") %></span>
+                            </button>
+                        </ItemTemplate>
+                        <FooterTemplate></div></FooterTemplate>
+                    </asp:Repeater>
+                    <div class="sku-summary">
+                        <span>已选规格：<strong><asp:Literal ID="litSelectedSkuName" runat="server"></asp:Literal></strong></span>
+                        <span>价格：<strong>¥<asp:Literal ID="litSelectedSkuPrice" runat="server"></asp:Literal></strong></span>
+                        <span>库存：<strong><asp:Literal ID="litSelectedSkuStock" runat="server"></asp:Literal></strong></span>
+                    </div>
+                </asp:Panel>
+                
+                <div class="action-area">
+                    <asp:TextBox ID="txtQty" runat="server" CssClass="qty-input" TextMode="Number" Text="1" min="1"></asp:TextBox>
+                    <$ if (config.modules.shoppingCart) { $>
+                    <asp:Button ID="btnAddCart" runat="server" Text="加入购物车" CssClass="btn btn-large" OnClick="btnAddCart_Click" />
+                    <$ } else { $>
+                    <asp:Button ID="btnBuy" runat="server" Text="立即购买" CssClass="btn btn-large" OnClick="btnBuy_Click" />
+                    <$ } $>
+                    <$ if (config.modules.favorites) { $>
+                    <asp:UpdatePanel ID="upFav" runat="server">
+                        <ContentTemplate>
+                            <asp:Button ID="btnFavorite" runat="server" Text="收藏" CssClass="btn btn-outline" OnClick="btnFavorite_Click" />
+                            <asp:Literal ID="litFavMsg" runat="server"></asp:Literal>
+                        </ContentTemplate>
+                    </asp:UpdatePanel>
+                    <$ } $>
+                </div>
+            </div>
+        </asp:Panel>
+
+        <$ if (config.modules.productReviews) { $>
+        <asp:Panel ID="pnlReviews" runat="server" CssClass="product-detail" style="margin-top: 40px; display: block;">
+            <h2 style="margin-bottom: 20px; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">商品评价</h2>
+            <p>平均评分：<asp:Literal ID="litAvgRating" runat="server" Text="暂无"></asp:Literal></p>
+            <asp:GridView ID="gvReviews" runat="server" AutoGenerateColumns="false" CssClass="table" style="width: 100%; border-collapse: collapse;" EmptyDataText="暂无评价">
+                <Columns>
+                    <asp:BoundField DataField="Username" HeaderText="用户" />
+                    <asp:BoundField DataField="Rating" HeaderText="评分 (1-5)" />
+                    <asp:BoundField DataField="Comment" HeaderText="评价内容" />
+                    <asp:BoundField DataField="Reply" HeaderText="商家/管理员回复" />
+                    <asp:BoundField DataField="CreatedDate" HeaderText="时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                </Columns>
+            </asp:GridView>
+            
+            <div style="margin-top: 30px; background: #F9FAFB; padding: 20px; border-radius: 8px;">
+                <h3>发表评价</h3>
+                <div class="form-group" style="margin-top: 15px;">
+                    <label>评分</label>
+                    <asp:DropDownList ID="ddlRating" runat="server" CssClass="form-control" Width="130px">
+                        <asp:ListItem Value="5">5 分 - 极好</asp:ListItem>
+                        <asp:ListItem Value="4">4 分 - 很好</asp:ListItem>
+                        <asp:ListItem Value="3">3 分 - 一般</asp:ListItem>
+                        <asp:ListItem Value="2">2 分 - 较差</asp:ListItem>
+                        <asp:ListItem Value="1">1 分 - 很差</asp:ListItem>
+                    </asp:DropDownList>
+                </div>
+                <div class="form-group">
+                    <label>评价内容</label>
+                    <asp:TextBox ID="txtReview" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="3"></asp:TextBox>
+                </div>
+                <asp:Button ID="btnSubmitReview" runat="server" Text="提交评价" CssClass="btn" OnClick="btnSubmitReview_Click" />
+            </div>
+        </asp:Panel>
+        <style>
+            .table th, .table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        </style>
+        <$ } $>
+
+        <asp:Panel ID="pnlError" runat="server" Visible="false" style="text-align:center; padding: 100px 0;">
+            <h2>商品不存在或已下架</h2>
+            <a href="Default.aspx" class="btn" style="margin-top: 20px;">返回首页</a>
+        </asp:Panel>
+
+        <$ if (config.modules.signalRChat) { $>
+        <asp:HyperLink ID="lnkChatEntry" runat="server" CssClass="btn chat-float-btn" Visible="false">联系客服</asp:HyperLink>
+        <$ } $>
+    </div>
+
+    <script>
+        function setMainImage(url) {
+            var main = document.getElementById('<%= imgProduct.ClientID %>');
+            if (main) main.src = url;
+        }
+        function selectSkuOption(button) {
+            var container = button && button.parentNode;
+            if (!container) return;
+            var options = container.querySelectorAll('.sku-chip');
+            for (var i = 0; i < options.length; i++) {
+                options[i].classList.remove('is-selected');
+            }
+            button.classList.add('is-selected');
+
+            var hidden = document.getElementById('<%= hfSelectedSkuId.ClientID %>');
+            if (hidden) hidden.value = button.getAttribute('data-sku-id') || '';
+
+            var nameTarget = document.getElementById('<%= litSelectedSkuName.ClientID %>');
+            if (nameTarget) nameTarget.textContent = button.getAttribute('data-sku-name') || '';
+
+            var priceTarget = document.getElementById('<%= litSelectedSkuPrice.ClientID %>');
+            if (priceTarget) priceTarget.textContent = button.getAttribute('data-sku-price') || '';
+
+            var stockTarget = document.getElementById('<%= litSelectedSkuStock.ClientID %>');
+            if (stockTarget) stockTarget.textContent = button.getAttribute('data-sku-stock') || '';
+        }
+        (function () {
+            var zoom = document.getElementById('imageZoom');
+            if (!zoom) return;
+            zoom.addEventListener('mousemove', function (e) {
+                var rect = zoom.getBoundingClientRect();
+                var x = ((e.clientX - rect.left) / rect.width) * 100;
+                var y = ((e.clientY - rect.top) / rect.height) * 100;
+                var img = zoom.querySelector('img');
+                if (img) img.style.transformOrigin = x + '% ' + y + '%';
+            });
+        })();
+        (function () {
+            var selected = document.querySelector('.sku-chip.is-selected') || document.querySelector('.sku-chip');
+            if (selected) {
+                selectSkuOption(selected);
+            }
+        })();
+    </script>
+</asp:Content>

@@ -1,0 +1,13 @@
+node_modules/
+output/
+.vs/
+bin/
+obj/
+packages/
+*.zip
+*.user
+*.suo
+*.cache
+*.log
+Thumbs.db
+.DS_Store

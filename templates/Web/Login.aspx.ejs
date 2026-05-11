@@ -1,0 +1,73 @@
+<%@ Page Title="登录" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Login.aspx.cs" Inherits="<$= projectName $>.Web.Login" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .login-container {
+            max-width: 400px;
+            margin: 0 auto;
+            margin-top: 50px;
+        }
+        .login-card {
+            background: var(--white);
+            padding: 30px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+        .login-title {
+            text-align: center;
+            margin-bottom: 20px;
+            color: var(--text-dark);
+        }
+        .error-message {
+            color: var(--danger-color);
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+        }
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="container">
+        <div class="login-container">
+            <div class="login-card">
+                <h2 class="login-title">用户登录</h2>
+                <asp:Label ID="lblError" runat="server" CssClass="error-message" Visible="false"></asp:Label>
+                
+                <div class="form-group">
+                    <label>用户名</label>
+                    <asp:TextBox ID="txtUsername" runat="server" CssClass="form-control" required="true"></asp:TextBox>
+                </div>
+                
+                <div class="form-group">
+                    <label>密码</label>
+                    <asp:TextBox ID="txtPassword" runat="server" CssClass="form-control" TextMode="Password" required="true"></asp:TextBox>
+                </div>
+
+<$ if (config.modules.captcha) { $>
+                <div class="form-group">
+                    <label>验证码</label>
+                    <div style="display: flex; gap: 10px;">
+                        <asp:TextBox ID="txtCaptcha" runat="server" CssClass="form-control" style="flex: 1;" required="true"></asp:TextBox>
+                        <img src="Captcha.ashx" alt="验证码" onclick="this.src='Captcha.ashx?t=' + new Date().getTime()" style="cursor: pointer; height: 42px; border-radius: 4px;" />
+                    </div>
+                </div>
+<$ } $>
+
+<$ if (config.modules.rememberMe) { $>
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 8px; font-weight: normal; cursor: pointer;">
+                        <asp:CheckBox ID="chkRememberMe" runat="server" />
+                        记住我
+                    </label>
+                </div>
+<$ } $>
+                <asp:Button ID="btnLogin" runat="server" Text="登 录" CssClass="btn btn-block" OnClick="btnLogin_Click" />
+
+                <div style="text-align:center; margin-top:15px; display:flex; justify-content:space-between;">
+                    <a href="Register.aspx" style="font-size:0.9rem;">注册账号</a>
+                    <a href="ForgotPassword.aspx" style="font-size:0.9rem;">忘记密码</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</asp:Content>

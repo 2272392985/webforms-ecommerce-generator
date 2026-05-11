@@ -1,0 +1,179 @@
+using System;
+using System.Data;
+using <$= projectName $>.Common;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    public class UserBLL
+    {
+        private UserDAL dal = new UserDAL();
+
+        public User GetUserByUsername(string username)
+        {
+            return dal.GetUserByUsername(username);
+        }
+
+        public User GetUserById(int userId)
+        {
+            return dal.GetUserById(userId);
+        }
+
+        public DataTable SearchUsers(string keyword)
+        {
+            return dal.SearchUsers(keyword);
+        }
+
+        public bool DeleteUser(int userId)
+        {
+            return dal.DeleteUser(userId);
+        }
+
+        public bool DeleteUser(int userId, int? deletedBy)
+        {
+            return dal.DeleteUser(userId, deletedBy);
+        }
+
+        public User Login(string username, string password)
+        {
+            User user = dal.GetUserByUsername(username);
+            if (user != null)
+            {
+<$ if (config.modules.passwordEncryption) { $>
+                if (SecurityHelper.VerifyPassword(password, user.Salt, user.PasswordHash))
+                {
+                    return user;
+                }
+<$ } else { $>
+                if (user.PasswordHash == password)
+                {
+                    return user;
+                }
+<$ } $>
+            }
+            return null;
+        }
+
+        public bool Register(User user, string plainPassword)
+        {
+<$ if (config.modules.passwordEncryption) { $>
+            user.Salt = SecurityHelper.CreateSalt();
+            user.PasswordHash = SecurityHelper.Sha256(plainPassword, user.Salt);
+<$ } else { $>
+            user.PasswordHash = plainPassword;
+<$ } $>
+            user.Role = "Customer"; // Default role
+            return dal.InsertUser(user);
+        }
+
+        <$ if (config.modules.favorites) { $>
+        public bool IsFavorite(int userId, int productId)
+        {
+            return dal.IsFavorite(userId, productId);
+        }
+
+        public bool AddFavorite(int userId, int productId)
+        {
+            return dal.AddFavorite(userId, productId);
+        }
+
+        public bool RemoveFavorite(int userId, int productId)
+        {
+            return dal.RemoveFavorite(userId, productId);
+        }
+
+        public DataTable GetUserFavorites(int userId)
+        {
+            return dal.GetUserFavorites(userId);
+        }
+        <$ } $>
+
+        <$ if (config.modules.browsingHistory) { $>
+        public void AddBrowseHistory(int? userId, string sessionId, int productId)
+        {
+            dal.AddBrowseHistory(userId, sessionId, productId);
+        }
+
+        public DataTable GetBrowseHistory(int userId)
+        {
+            return dal.GetBrowseHistory(userId);
+        }
+        <$ } $>
+
+<$ if (config.userSystem === 'three-types') { $>
+        public bool SubmitMerchantApplication(int userId, string storeName, string contactName, string contactPhone, string description)
+        {
+            if (userId <= 0 || string.IsNullOrWhiteSpace(storeName) || string.IsNullOrWhiteSpace(contactName) || string.IsNullOrWhiteSpace(contactPhone))
+            {
+                return false;
+            }
+
+            return dal.SubmitMerchantApplication(
+                userId,
+                storeName.Trim(),
+                contactName.Trim(),
+                contactPhone.Trim(),
+                description == null ? string.Empty : description.Trim());
+        }
+
+        public DataTable GetMerchantApplications()
+        {
+            return dal.GetMerchantApplications();
+        }
+
+        public bool ReviewMerchantApplication(int applicationId, string status)
+        {
+            if (applicationId <= 0 || (status != "Approved" && status != "Rejected"))
+            {
+                return false;
+            }
+
+            return dal.ReviewMerchantApplication(applicationId, status);
+        }
+
+<$ } $>
+
+        public void AddPoints(int userId, int points)
+        {
+            dal.AddPoints(userId, points);
+        }
+
+        /// <summary>
+        /// 用户充值余额。
+        /// </summary>
+        public void AddBalance(int userId, decimal amount)
+        {
+            if (amount <= 0) return;
+            dal.AddBalance(userId, amount);
+        }
+
+        /// <summary>
+        /// 使用余额消费。
+        /// </summary>
+        public void DeductBalance(int userId, decimal amount)
+        {
+            if (amount <= 0) return;
+            dal.DeductBalance(userId, amount);
+        }
+
+        /// <summary>
+        /// 设置用户折扣率。
+        /// </summary>
+        public void SetDiscountRate(int userId, decimal rate)
+        {
+            if (rate <= 0 || rate > 1) return;
+            dal.SetDiscountRate(userId, rate);
+        }
+
+        public void UpdateProfile(int userId, string email, string avatar)
+        {
+            dal.UpdateProfile(userId, email, avatar);
+        }
+
+        public void UpdatePassword(int userId, string hash, string salt)
+        {
+            dal.UpdatePassword(userId, hash, salt);
+        }
+    }
+}

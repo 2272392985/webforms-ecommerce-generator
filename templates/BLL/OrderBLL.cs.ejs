@@ -1,0 +1,80 @@
+using System.Data;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    public class OrderBLL
+    {
+        private OrderDAL dal = new OrderDAL();
+
+<$ if (config.modules.shoppingCart) { $>
+        public bool CreateOrder(int userId, decimal totalAmount, string cartSessionId, out string orderNo)
+        {
+            return dal.CreateOrder(userId, totalAmount, cartSessionId, out orderNo);
+        }
+<$ } $>
+
+        public bool CreateDirectOrder(int userId, int productId, int? skuId, int quantity, decimal totalAmount, out string orderNo)
+        {
+            return dal.CreateDirectOrder(userId, productId, skuId, quantity, totalAmount, out orderNo);
+        }
+
+        public bool PayOrder(string orderNo)
+        {
+            return dal.UpdateOrderStatus(orderNo, "Paid");
+        }
+
+        public bool UpdateStatus(string orderNo, string status)
+        {
+            return dal.UpdateOrderStatus(orderNo, status);
+        }
+
+        public DataTable GetUserOrders(int userId)
+        {
+            return dal.GetUserOrders(userId);
+        }
+
+        public DataTable SearchOrders(string keyword, int? merchantId)
+        {
+            return dal.SearchOrders(keyword, merchantId);
+        }
+
+        public DataRow GetOrderByOrderNo(string orderNo)
+        {
+            return dal.GetOrderByOrderNo(orderNo);
+        }
+
+        public bool ShipOrder(int orderId, string company, string trackingNo)
+        {
+            return dal.ShipOrder(orderId, company, trackingNo);
+        }
+
+        public bool MerchantCanManageOrderById(int orderId, int merchantId)
+        {
+            return dal.MerchantCanManageOrderById(orderId, merchantId);
+        }
+
+        public bool MerchantCanManageOrderByNo(string orderNo, int merchantId)
+        {
+            return dal.MerchantCanManageOrderByNo(orderNo, merchantId);
+        }
+
+        public DataRow GetOrderEmailInfo(int orderId)
+        {
+            return dal.GetOrderEmailInfo(orderId);
+        }
+
+        public bool UserOwnsOrder(string orderNo, int userId)
+        {
+            return dal.UserOwnsOrder(orderNo, userId);
+        }
+
+<$ if (config.modules.coupons) { $>
+        public void BindCouponToOrder(string orderNo, int couponId)
+        {
+            dal.BindCouponToOrder(orderNo, couponId);
+        }
+<$ } $>
+    }
+}

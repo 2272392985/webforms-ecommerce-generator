@@ -1,0 +1,79 @@
+using System;
+using System.Data;
+using System.Web;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web
+{
+    public partial class Cart : Page
+    {
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                BindCart();
+            }
+        }
+
+        private void BindCart()
+        {
+            <$ if (config.modules.shoppingCart) { $>
+            // Handle merging Cookie-based unauthenticated cart and DB-based authenticated cart
+            string sessionId = string.Empty;
+            if (Request.Cookies["CartSessionId"] != null)
+            {
+                sessionId = Request.Cookies["CartSessionId"].Value;
+            }
+            else
+            {
+                sessionId = Guid.NewGuid().ToString("N");
+                HttpCookie cookie = new HttpCookie("CartSessionId", sessionId);
+                cookie.Expires = DateTime.Now.AddDays(30);
+                cookie.HttpOnly = true;
+                Response.Cookies.Add(cookie);
+            }
+
+            int? userId = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+
+            CartBLL cartBLL = new CartBLL();
+            DataTable dt = cartBLL.GetCartItems(sessionId, userId);
+
+            if (dt.Rows.Count > 0)
+            {
+                rptCart.DataSource = dt;
+                rptCart.DataBind();
+                
+                decimal total = 0;
+                foreach (DataRow row in dt.Rows)
+                {
+                    total += Convert.ToDecimal(row["Price"]) * Convert.ToInt32(row["Quantity"]);
+                }
+                litTotal.Text = total.ToString("0.00");
+                pnlEmpty.Visible = false;
+                divSummary.Visible = true;
+            }
+            else
+            {
+                rptCart.Visible = false;
+                pnlEmpty.Visible = true;
+                divSummary.Visible = false;
+            }
+            <$ } $>
+        }
+
+        <$ if (config.modules.shoppingCart) { $>
+        protected void rptCart_ItemCommand(object source, RepeaterCommandEventArgs e)
+        {
+            if (e.CommandName == "Delete")
+            {
+                int cartItemId = Convert.ToInt32(e.CommandArgument);
+                CartBLL cartBLL = new CartBLL();
+                cartBLL.RemoveFromCart(cartItemId);
+                BindCart(); // Refresh
+            }
+        }
+        <$ } $>
+    }
+}

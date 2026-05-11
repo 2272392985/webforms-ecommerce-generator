@@ -1,0 +1,162 @@
+using System.Collections.Generic;
+using System.Data;
+using <$= projectName $>.DAL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.BLL
+{
+    public class ProductBLL
+    {
+        private ProductDAL dal = new ProductDAL();
+
+        public List<Product> GetAllProducts(int? merchantId = null)
+        {
+            return dal.GetAllProducts(merchantId);
+        }
+
+        public Product GetProductById(int productId)
+        {
+            return dal.GetProductById(productId);
+        }
+
+        public System.Data.DataTable GetProductSkus(int productId)
+        {
+            return dal.GetProductSkus(productId);
+        }
+
+        public System.Data.DataTable GetProductImages(int productId)
+        {
+            return dal.GetProductImages(productId);
+        }
+
+        public string GetPrimaryImageUrl(int productId)
+        {
+            return dal.GetPrimaryImageUrl(productId);
+        }
+
+        public void ReplaceProductImages(int productId, IEnumerable<string> imageUrls)
+        {
+            dal.ReplaceProductImages(productId, imageUrls);
+        }
+
+        public void ReplaceProductSkus(int productId, IEnumerable<System.Tuple<string, decimal, int>> skus)
+        {
+            dal.ReplaceProductSkus(productId, skus);
+        }
+
+        public bool InsertProduct(Product product)
+        {
+            return dal.InsertProduct(product);
+        }
+
+        public bool UpdateProduct(Product product)
+        {
+            return dal.UpdateProduct(product);
+        }
+
+        public bool DeleteProduct(int productId)
+        {
+            return dal.DeleteProduct(productId);
+        }
+
+        public bool DeleteProduct(int productId, int? deletedBy)
+        {
+            return dal.DeleteProduct(productId, deletedBy);
+        }
+
+<$ if (config.modules.floorModules) { $>
+        public DataTable SearchFeaturedProducts(string keyword, string type)
+        {
+            return dal.SearchFeaturedProducts(keyword, type);
+        }
+
+        public bool AddFeaturedProduct(int productId, string type, int sortOrder)
+        {
+            if (productId <= 0 || (type != "New" && type != "Hot"))
+            {
+                return false;
+            }
+
+            return dal.AddFeaturedProduct(productId, type, sortOrder);
+        }
+
+        public bool UpdateFeaturedProduct(int featuredId, int productId, string type, int sortOrder)
+        {
+            if (featuredId <= 0 || productId <= 0 || (type != "New" && type != "Hot"))
+            {
+                return false;
+            }
+
+            return dal.UpdateFeaturedProduct(featuredId, productId, type, sortOrder);
+        }
+
+        public bool DeleteFeaturedProduct(int featuredId)
+        {
+            return featuredId > 0 && dal.DeleteFeaturedProduct(featuredId);
+        }
+
+        public bool DeleteFeaturedProduct(int featuredId, int? deletedBy)
+        {
+            return featuredId > 0 && dal.DeleteFeaturedProduct(featuredId, deletedBy);
+        }
+
+<$ } $>
+
+<$ if (config.modules.productReviews) { $>
+        public DataTable GetProductReviews(int productId)
+        {
+            return dal.GetProductReviews(productId);
+        }
+
+        public decimal? GetAverageRating(int productId)
+        {
+            return dal.GetAverageRating(productId);
+        }
+
+        public bool HasPurchased(int userId, int productId)
+        {
+            return dal.HasPurchased(userId, productId);
+        }
+
+        public bool AddReview(int productId, int userId, int rating, string comment)
+        {
+            if (rating < 1 || rating > 5)
+            {
+                return false;
+            }
+
+            return dal.AddReview(productId, userId, rating, comment);
+        }
+
+        public DataTable SearchReviews(int? merchantId, string keyword = null)
+        {
+            return dal.SearchReviews(merchantId, keyword);
+        }
+
+        public bool ReplyReview(int reviewId, string reply, int? merchantId)
+        {
+            return dal.ReplyReview(reviewId, reply == null ? string.Empty : reply.Trim(), merchantId);
+        }
+
+        public bool DeleteReview(int reviewId, int? merchantId, int? deletedBy)
+        {
+            return dal.DeleteReview(reviewId, merchantId, deletedBy);
+        }
+<$ } $>
+
+<$ if (config.userSystem === 'three-types') { $>
+        /// <summary>
+        /// 商家删除商品时校验商品归属。
+        /// </summary>
+        public bool DeleteProduct(int productId, int merchantId)
+        {
+            return dal.DeleteProduct(productId, merchantId);
+        }
+
+        public bool DeleteProduct(int productId, int merchantId, int? deletedBy)
+        {
+            return dal.DeleteProduct(productId, merchantId, deletedBy);
+        }
+<$ } $>
+    }
+}

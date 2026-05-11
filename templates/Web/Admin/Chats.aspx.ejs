@@ -1,0 +1,90 @@
+<$ if (config.modules.signalRChat) { $>
+<%@ Page Title="客服会话" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Chats.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Chats" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">
+    客服会话
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card">
+        <div class="section-head">
+            <h3>会话列表</h3>
+            <p>按会话查看顾客与商家的历史消息，支持关键字搜索和分页切换。</p>
+        </div>
+
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索用户、商家、状态或会话ID"></asp:TextBox>
+            </div>
+            <div class="toolbar-actions">
+                <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+            </div>
+        </div>
+
+        <asp:GridView ID="gvSessions" runat="server" AutoGenerateColumns="False" CssClass="table table-compact"
+            AllowPaging="True" PageSize="10" DataKeyNames="SessionId"
+            OnRowCommand="gvSessions_RowCommand" OnPageIndexChanging="gvSessions_PageIndexChanging">
+            <Columns>
+                <asp:BoundField DataField="SessionId" HeaderText="会话ID" />
+                <asp:BoundField DataField="CustomerName" HeaderText="用户" />
+                <asp:BoundField DataField="MerchantName" HeaderText="商家/客服" />
+                <asp:BoundField DataField="Status" HeaderText="状态" />
+                <asp:BoundField DataField="UnreadCount" HeaderText="未读" />
+                <asp:BoundField DataField="CreatedDate" HeaderText="创建时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                <asp:TemplateField HeaderText="操作">
+                    <ItemTemplate>
+                        <div class="action-group">
+                            <asp:LinkButton ID="btnViewMessages" runat="server" CommandName="ViewMessages" CommandArgument='<%# Eval("SessionId") %>'
+                                Text="查看消息" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                        </div>
+                    </ItemTemplate>
+                </asp:TemplateField>
+            </Columns>
+            <PagerStyle CssClass="pagination" />
+            <EmptyDataTemplate><div class="empty-row">暂无客服会话记录</div></EmptyDataTemplate>
+        </asp:GridView>
+
+        <asp:Panel ID="pnlMessages" runat="server" Visible="false" style="margin-top: 24px;">
+            <div class="section-head" style="margin-bottom: 12px;">
+                <h3>消息记录</h3>
+                <p>查看当前会话的历史消息内容。</p>
+            </div>
+            <asp:GridView ID="gvMessages" runat="server" AutoGenerateColumns="False" CssClass="table table-compact"
+                AllowPaging="True" PageSize="12" OnPageIndexChanging="gvMessages_PageIndexChanging">
+                <Columns>
+                    <asp:BoundField DataField="SenderName" HeaderText="发送人" />
+                    <asp:BoundField DataField="Content" HeaderText="内容" />
+                    <asp:BoundField DataField="CreatedDate" HeaderText="时间" DataFormatString="{0:yyyy-MM-dd HH:mm}" />
+                </Columns>
+                <PagerStyle CssClass="pagination" />
+                <EmptyDataTemplate><div class="empty-row">当前会话暂无消息</div></EmptyDataTemplate>
+            </asp:GridView>
+        </asp:Panel>
+    </div>
+
+    <style>
+        .card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
+        .section-head { margin-bottom: 16px; }
+        .section-head h3 { margin: 0 0 6px; }
+        .section-head p { margin: 0; color: var(--text-light); font-size: 0.95rem; }
+        .toolbar { margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .toolbar-left { flex: 1 1 320px; }
+        .toolbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .toolbar-search { max-width: 360px; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top; }
+        .table-compact th { padding: 12px 14px; background-color: #f9fafb; font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+        .table-compact td { padding: 13px 14px; font-size: 0.94rem; line-height: 1.45; }
+        .empty-row { padding: 24px; text-align: center; color: var(--text-light); }
+        .pagination { margin-top: 18px; display: flex; justify-content: flex-end; }
+        .pagination td { padding: 0; border: none; }
+        .pagination a, .pagination span { padding: 8px 12px; margin-left: 5px; border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-dark); text-decoration: none; }
+        .pagination span { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+        .action-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .action-group .btn-sm { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; height: 36px; padding: 0 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1; font-weight: 600; text-decoration: none; border: 1px solid transparent; }
+        .btn-action { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+        .btn-action:hover { background-color: #4338CA; border-color: #4338CA; color: #fff; }
+    </style>
+</asp:Content>
+<$ } $>

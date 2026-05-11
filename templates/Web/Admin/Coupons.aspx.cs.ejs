@@ -1,0 +1,158 @@
+<$ if (config.modules.coupons) { $>
+using System;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web.Admin
+{
+    public partial class Coupons : Page
+    {
+        private readonly CouponBLL bll = new CouponBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!AdminPageGuard.RequireAdmin(this)) return;
+
+            if (!IsPostBack)
+            {
+                BindGrid();
+            }
+        }
+
+        private void BindGrid()
+        {
+            gvCoupons.DataSource = bll.SearchCoupons(txtSearch.Text.Trim());
+            gvCoupons.DataBind();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            gvCoupons.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnReset_Click(object sender, EventArgs e)
+        {
+            txtSearch.Text = string.Empty;
+            gvCoupons.PageIndex = 0;
+            BindGrid();
+        }
+
+        protected void btnAdd_Click(object sender, EventArgs e)
+        {
+            Coupon c;
+            if (!TryBuildCoupon(0, txtCode.Text, txtDiscount.Text, txtMinOrder.Text, txtValidFrom.Text, txtValidTo.Text, out c))
+            {
+                return;
+            }
+
+            bll.AddCoupon(c);
+            txtCode.Text = string.Empty;
+            txtDiscount.Text = string.Empty;
+            txtMinOrder.Text = string.Empty;
+            txtValidFrom.Text = string.Empty;
+            txtValidTo.Text = string.Empty;
+            ShowMessage("优惠券已添加。", true);
+            BindGrid();
+        }
+
+        protected void gvCoupons_PageIndexChanging(object sender, GridViewPageEventArgs e)
+        {
+            gvCoupons.PageIndex = e.NewPageIndex;
+            BindGrid();
+        }
+
+        protected void gvCoupons_RowEditing(object sender, GridViewEditEventArgs e)
+        {
+            gvCoupons.EditIndex = e.NewEditIndex;
+            BindGrid();
+        }
+
+        protected void gvCoupons_RowCancelingEdit(object sender, GridViewCancelEditEventArgs e)
+        {
+            gvCoupons.EditIndex = -1;
+            BindGrid();
+        }
+
+        protected void gvCoupons_RowUpdating(object sender, GridViewUpdateEventArgs e)
+        {
+            GridViewRow row = gvCoupons.Rows[e.RowIndex];
+            int couponId = Convert.ToInt32(gvCoupons.DataKeys[e.RowIndex].Value);
+            Coupon c;
+            if (!TryBuildCoupon(
+                couponId,
+                GetCellText(row, 1),
+                GetCellText(row, 2),
+                GetCellText(row, 3),
+                GetCellText(row, 4),
+                GetCellText(row, 5),
+                out c))
+            {
+                return;
+            }
+
+            bll.UpdateCoupon(c);
+            gvCoupons.EditIndex = -1;
+            ShowMessage("优惠券已保存。", true);
+            BindGrid();
+        }
+
+        protected void gvCoupons_RowDeleting(object sender, GridViewDeleteEventArgs e)
+        {
+            int couponId = Convert.ToInt32(gvCoupons.DataKeys[e.RowIndex].Value);
+            int? deletedBy = Session["UserId"] == null ? (int?)null : Convert.ToInt32(Session["UserId"]);
+            bool success = bll.DeleteCoupon(couponId, deletedBy);
+            ShowMessage(success ? "优惠券已删除。" : "优惠券删除失败，请稍后重试。", success);
+            BindGrid();
+        }
+
+        private bool TryBuildCoupon(int couponId, string codeText, string discountText, string minOrderText, string validFromText, string validToText, out Coupon coupon)
+        {
+            coupon = null;
+            decimal discount;
+            decimal minOrder;
+            DateTime validFrom;
+            DateTime validTo;
+            string code = (codeText ?? string.Empty).Trim().ToUpper();
+
+            if (string.IsNullOrEmpty(code) ||
+                !decimal.TryParse(discountText, out discount) ||
+                !decimal.TryParse(minOrderText, out minOrder) ||
+                !DateTime.TryParse(validFromText, out validFrom) ||
+                !DateTime.TryParse(validToText, out validTo) ||
+                discount <= 0 ||
+                minOrder < 0 ||
+                validTo < validFrom)
+            {
+                ShowMessage("请输入有效的优惠码、金额和日期。", false);
+                return false;
+            }
+
+            coupon = new Coupon
+            {
+                CouponId = couponId,
+                CouponCode = code,
+                DiscountAmount = discount,
+                MinOrderAmount = minOrder,
+                ValidFrom = validFrom,
+                ValidTo = validTo
+            };
+            return true;
+        }
+
+        private string GetCellText(GridViewRow row, int cellIndex)
+        {
+            TextBox textBox = row.Cells[cellIndex].Controls[0] as TextBox;
+            return textBox == null ? string.Empty : textBox.Text.Trim();
+        }
+
+        private void ShowMessage(string message, bool success)
+        {
+            lblMessage.Text = message;
+            lblMessage.ForeColor = success ? System.Drawing.ColorTranslator.FromHtml("#059669") : System.Drawing.ColorTranslator.FromHtml("#DC2626");
+        }
+    }
+}
+<$ } $>

@@ -1,0 +1,87 @@
+<%@ Page Title="订单结算" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="Checkout.aspx.cs" Inherits="<$= projectName $>.Web.Checkout" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="HeadContent" runat="server">
+    <style>
+        .checkout-container { max-width: 800px; margin: 40px auto; background: var(--white); padding: 40px; border-radius: var(--radius); box-shadow: var(--shadow); }
+        .checkout-container h2 { margin-bottom: 30px; text-align: center; color: var(--text-dark); }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 500; }
+        .form-control { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 4px; }
+        .order-summary { background: #F9FAFB; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+        .order-summary p { display: flex; justify-content: space-between; font-size: 1.1rem; margin-bottom: 10px; }
+        .order-summary .total { font-size: 1.5rem; font-weight: bold; color: var(--secondary-color); border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 10px; }
+        .btn-submit { width: 100%; padding: 15px; font-size: 1.2rem; }
+
+        <$ if (config.modules.coupons) { $>
+        .coupon-box { display: flex; gap: 10px; margin-bottom: 20px; }
+        <$ } $>
+    </style>
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="checkout-container">
+        <h2>填写订单信息</h2>
+
+        <div class="form-group">
+            <label>收货人姓名</label>
+            <asp:TextBox ID="txtReceiver" runat="server" CssClass="form-control" Required="true"></asp:TextBox>
+        </div>
+        <div class="form-group">
+            <label>联系电话</label>
+            <asp:TextBox ID="txtPhone" runat="server" CssClass="form-control" Required="true"></asp:TextBox>
+        </div>
+        <div class="form-group">
+            <label>详细地址</label>
+            <asp:TextBox ID="txtAddress" runat="server" CssClass="form-control" TextMode="MultiLine" Rows="3" Required="true"></asp:TextBox>
+        </div>
+
+        <$ if (config.modules.coupons) { $>
+        <div class="form-group">
+            <label>使用优惠券</label>
+            <div class="coupon-box">
+                <asp:TextBox ID="txtCouponCode" runat="server" CssClass="form-control" placeholder="输入优惠券码"></asp:TextBox>
+                <asp:Button ID="btnApplyCoupon" runat="server" Text="兑换" CssClass="btn btn-outline" OnClick="btnApplyCoupon_Click" CausesValidation="false" />
+            </div>
+            <asp:Label ID="lblCouponMsg" runat="server" ForeColor="#10B981"></asp:Label>
+        </div>
+        <$ } $>
+
+        <!-- 会员折扣 -->
+        <div id="memberDiscountBox" runat="server" class="form-group" visible="false">
+            <p style="color: #10B981; font-weight: 500;">
+                会员折扣率: <asp:Literal ID="litDiscountRate" runat="server"></asp:Literal>（<asp:Literal ID="litDiscountRateDesc" runat="server"></asp:Literal>）
+            </p>
+        </div>
+
+        <div class="form-group">
+            <label>使用积分抵扣 (当前可用积分: <asp:Literal ID="litAvailablePoints" runat="server"></asp:Literal>)</label>
+            <div class="coupon-box">
+                <asp:TextBox ID="txtPointsToUse" runat="server" CssClass="form-control" TextMode="Number" Text="0" min="0"></asp:TextBox>
+                <asp:Button ID="btnApplyPoints" runat="server" Text="抵扣" CssClass="btn btn-outline" OnClick="btnApplyPoints_Click" CausesValidation="false" />
+            </div>
+            <p style="font-size: 0.9em; color: var(--text-light);">规则: 100积分抵扣1元</p>
+            <asp:Label ID="lblPointsMsg" runat="server" ForeColor="#10B981"></asp:Label>
+        </div>
+
+        <div class="form-group">
+            <label>使用余额支付 (当前余额: ￥<asp:Literal ID="litAvailableBalance" runat="server" Text="0.00"></asp:Literal>)</label>
+            <div class="coupon-box">
+                <asp:TextBox ID="txtBalanceToUse" runat="server" CssClass="form-control" Text="0.00" step="0.01" min="0"></asp:TextBox>
+                <asp:Button ID="btnApplyBalance" runat="server" Text="使用" CssClass="btn btn-outline" OnClick="btnApplyBalance_Click" CausesValidation="false" />
+            </div>
+            <asp:Label ID="lblBalanceMsg" runat="server" ForeColor="#10B981"></asp:Label>
+        </div>
+
+        <div class="order-summary">
+            <p><span>商品总额：</span> <span>￥<asp:Literal ID="litSubTotal" runat="server"></asp:Literal></span></p>
+            <p style="color: #8B5CF6;" id="memberDiscountRow" runat="server" visible="false"><span>会员折扣：</span> <span>-￥<asp:Literal ID="litMemberDiscount" runat="server" Text="0.00"></asp:Literal></span></p>
+            <$ if (config.modules.coupons) { $>
+            <p style="color: #10B981;"><span>优惠抵扣：</span> <span>-￥<asp:Literal ID="litDiscount" runat="server" Text="0.00"></asp:Literal></span></p>
+            <$ } $>
+            <p style="color: #F59E0B;" id="balancePayRow" runat="server" visible="false"><span>余额支付：</span> <span>-￥<asp:Literal ID="litBalancePaid" runat="server" Text="0.00"></asp:Literal></span></p>
+            <p class="total"><span>应付总额：</span> <span>￥<asp:Literal ID="litTotal" runat="server"></asp:Literal></span></p>
+        </div>
+
+        <asp:Button ID="btnSubmitOrder" runat="server" Text="提交订单" CssClass="btn btn-submit" OnClick="btnSubmitOrder_Click" />
+    </div>
+</asp:Content>

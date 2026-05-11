@@ -1,0 +1,96 @@
+<$ if (config.modules.coupons) { $>
+<%@ Page Title="优惠券管理" Language="C#" MasterPageFile="~/Admin/Admin.Master" AutoEventWireup="true" CodeBehind="Coupons.aspx.cs" Inherits="<$= projectName $>.Web.Admin.Coupons" %>
+
+<asp:Content ID="Content1" ContentPlaceHolderID="PageTitle" runat="server">
+    优惠券管理
+</asp:Content>
+
+<asp:Content ID="Content2" ContentPlaceHolderID="MainContent" runat="server">
+    <div class="card form-shell">
+        <div class="section-head">
+            <h3>优惠券维护</h3>
+            <p>这里同时完成优惠券筛选、创建和行内编辑。表单字段和操作按钮已经与后台其他录入页保持一致。</p>
+        </div>
+
+        <div class="form-section">
+            <h4>筛选优惠券</h4>
+            <div class="toolbar">
+                <div class="toolbar-left">
+                    <asp:TextBox ID="txtSearch" runat="server" CssClass="form-control toolbar-search" placeholder="搜索优惠码"></asp:TextBox>
+                </div>
+                <div class="toolbar-actions">
+                    <asp:Button ID="btnSearch" runat="server" Text="搜索" CssClass="btn" OnClick="btnSearch_Click" />
+                    <asp:Button ID="btnReset" runat="server" Text="重置" CssClass="btn btn-outline" OnClick="btnReset_Click" CausesValidation="false" />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>新增优惠券</h4>
+            <div class="form-grid form-grid-4">
+                <div class="form-group">
+                    <label>优惠码</label>
+                    <asp:TextBox ID="txtCode" runat="server" CssClass="form-control" Width="160px"></asp:TextBox>
+                </div>
+                <div class="form-group">
+                    <label>减免金额</label>
+                    <asp:TextBox ID="txtDiscount" runat="server" CssClass="form-control field-sm" TextMode="Number"></asp:TextBox>
+                </div>
+                <div class="form-group">
+                    <label>最低消费</label>
+                    <asp:TextBox ID="txtMinOrder" runat="server" CssClass="form-control field-sm" TextMode="Number"></asp:TextBox>
+                </div>
+                <div class="form-group">
+                    <label>生效时间</label>
+                    <asp:TextBox ID="txtValidFrom" runat="server" CssClass="form-control field-sm" TextMode="Date"></asp:TextBox>
+                </div>
+                <div class="form-group">
+                    <label>失效时间</label>
+                    <asp:TextBox ID="txtValidTo" runat="server" CssClass="form-control field-sm" TextMode="Date"></asp:TextBox>
+                </div>
+            </div>
+            <div class="panel-actions">
+                <asp:Button ID="btnAdd" runat="server" Text="添加优惠券" CssClass="btn" OnClick="btnAdd_Click" />
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h4>优惠券列表</h4>
+            <asp:GridView ID="gvCoupons" runat="server" AutoGenerateColumns="False" CssClass="table"
+                DataKeyNames="CouponId" AllowPaging="True" PageSize="10"
+                OnPageIndexChanging="gvCoupons_PageIndexChanging"
+                OnRowEditing="gvCoupons_RowEditing"
+                OnRowCancelingEdit="gvCoupons_RowCancelingEdit"
+                OnRowUpdating="gvCoupons_RowUpdating"
+                OnRowDeleting="gvCoupons_RowDeleting">
+                <Columns>
+                    <asp:BoundField DataField="CouponId" HeaderText="ID" ReadOnly="True" />
+                    <asp:BoundField DataField="CouponCode" HeaderText="优惠码" />
+                    <asp:BoundField DataField="DiscountAmount" HeaderText="减免金额" DataFormatString="{0:F2}" />
+                    <asp:BoundField DataField="MinOrderAmount" HeaderText="最低消费" DataFormatString="{0:F2}" />
+                    <asp:BoundField DataField="ValidFrom" HeaderText="生效日期" DataFormatString="{0:yyyy-MM-dd}" />
+                    <asp:BoundField DataField="ValidTo" HeaderText="失效日期" DataFormatString="{0:yyyy-MM-dd}" />
+                    <asp:TemplateField HeaderText="操作">
+                        <ItemTemplate>
+                            <div class="action-group">
+                                <asp:LinkButton ID="btnEdit" runat="server" CommandName="Edit" Text="编辑" CssClass="btn btn-sm btn-action-soft"></asp:LinkButton>
+                                <asp:LinkButton ID="btnDelete" runat="server" CommandName="Delete" Text="删除" CssClass="btn btn-sm btn-outline btn-danger-action" OnClientClick="return confirm('确定要删除该优惠券吗？');"></asp:LinkButton>
+                            </div>
+                        </ItemTemplate>
+                        <EditItemTemplate>
+                            <div class="action-group">
+                                <asp:LinkButton ID="btnUpdate" runat="server" CommandName="Update" Text="保存" CssClass="btn btn-sm btn-action"></asp:LinkButton>
+                                <asp:LinkButton ID="btnCancel" runat="server" CommandName="Cancel" Text="取消" CssClass="btn btn-sm btn-outline"></asp:LinkButton>
+                            </div>
+                        </EditItemTemplate>
+                    </asp:TemplateField>
+                </Columns>
+                <PagerStyle CssClass="pagination" />
+                <EmptyDataTemplate><div class="empty-row">暂无优惠券数据</div></EmptyDataTemplate>
+            </asp:GridView>
+        </div>
+
+        <asp:Label ID="lblMessage" runat="server" CssClass="message message-success"></asp:Label>
+    </div>
+</asp:Content>
+<$ } $>

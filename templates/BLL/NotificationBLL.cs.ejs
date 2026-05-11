@@ -1,0 +1,16 @@
+using System.Data;
+using <$= projectName $>.DAL;
+
+namespace <$= projectName $>.BLL
+{
+    public class NotificationBLL
+    {
+        private NotificationDAL dal = new NotificationDAL();
+
+        public DataTable GetUserNotifications(int userId, int limit = 50) => dal.GetUserNotifications(userId, limit);
+        public int GetUnreadCount(int userId) => dal.GetUnreadCount(userId);
+        public void MarkAllRead(int userId) => dal.MarkAllRead(userId);
+        public void MarkRead(int id) => dal.MarkRead(id);
+        public void NotifyOrderStatus(int userId, string orderNo, string status) => dal.NotifyOrderStatus(userId, orderNo, status);
+    }
+}

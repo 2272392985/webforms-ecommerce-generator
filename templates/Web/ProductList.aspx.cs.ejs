@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Web.UI;
+using <$= projectName $>.BLL;
+using <$= projectName $>.Model;
+
+namespace <$= projectName $>.Web
+{
+    public partial class ProductList : Page
+    {
+        private ProductBLL productBLL = new ProductBLL();
+        private CategoryBLL categoryBLL = new CategoryBLL();
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                BindCategories();
+                BindData();
+            }
+        }
+
+        private void BindCategories()
+        {
+            var categories = categoryBLL.GetAllCategories();
+            ddlCategories.DataSource = categories;
+            ddlCategories.DataTextField = "CategoryName";
+            ddlCategories.DataValueField = "CategoryId";
+            ddlCategories.DataBind();
+            ddlCategories.Items.Insert(0, new System.Web.UI.WebControls.ListItem("所有分类", ""));
+        }
+
+        private void BindData()
+        {
+            List<Product> products = productBLL.GetAllProducts();
+            
+            // Filter
+            if (!string.IsNullOrEmpty(ddlCategories.SelectedValue))
+            {
+                int catId = int.Parse(ddlCategories.SelectedValue);
+                products = products.FindAll(p => p.CategoryId == catId);
+            }
+            if (!string.IsNullOrEmpty(txtSearch.Text))
+            {
+                string search = txtSearch.Text.ToLower();
+                products = products.FindAll(p => p.ProductName.ToLower().Contains(search));
+            }
+
+            if (products != null && products.Count > 0)
+            {
+                rptProducts.DataSource = products;
+                rptProducts.DataBind();
+                rptProducts.Visible = true;
+                pnlNoProducts.Visible = false;
+            }
+            else
+            {
+                rptProducts.Visible = false;
+                pnlNoProducts.Visible = true;
+            }
+        }
+
+        protected void ddlCategories_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            BindData();
+        }
+
+        protected void btnSearch_Click(object sender, EventArgs e)
+        {
+            BindData();
+        }
+
+        protected string GetProductImageUrl(object productIdValue, int width, int height)
+        {
+            int productId = Convert.ToInt32(productIdValue);
+            string imageUrl = productBLL.GetPrimaryImageUrl(productId);
+            if (!string.IsNullOrEmpty(imageUrl))
+            {
+                return ResolveUrl(imageUrl);
+            }
+            return string.Format("https://picsum.photos/seed/{0}/{1}/{2}", productId, width, height);
+        }
+    }
+}

@@ -1,0 +1,53 @@
+<$ if (config.modules.signalRChat) { $>
+using System;
+using System.Threading.Tasks;
+using Microsoft.AspNet.SignalR;
+using <$= projectName $>.BLL;
+
+namespace <$= projectName $>.Web
+{
+    public class ChatHub : Hub
+    {
+        private readonly ChatBLL chatBLL = new ChatBLL();
+
+        public override Task OnConnected()
+        {
+            return base.OnConnected();
+        }
+
+        public Task JoinSession(int sessionId)
+        {
+            if (sessionId <= 0)
+            {
+                return Task.FromResult(0);
+            }
+
+            return Groups.Add(Context.ConnectionId, GetGroupName(sessionId));
+        }
+
+        public void SendMessage(int sessionId, string message)
+        {
+            if (sessionId <= 0 || string.IsNullOrWhiteSpace(message))
+            {
+                return;
+            }
+
+            string sender = Context.User.Identity.Name;
+            int senderId = chatBLL.GetUserIdByUsername(sender);
+            if (senderId <= 0)
+            {
+                return;
+            }
+
+            string safeMessage = message.Trim();
+            chatBLL.SaveMessage(sessionId, senderId, safeMessage);
+            Clients.Group(GetGroupName(sessionId)).receiveSessionMessage(sessionId, sender, safeMessage, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+        }
+
+        private static string GetGroupName(int sessionId)
+        {
+            return "chat-session-" + sessionId;
+        }
+    }
+}
+<$ } $>

@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Configuration;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web;
+
+namespace <$= projectName $>.Web
+{
+    /// <summary>
+    /// 支付宝沙箱支付服务。生产项目可将 XML 私钥替换为证书/PKCS8 私钥解析实现。
+    /// </summary>
+    public class AlipaySandboxService
+    {
+        private readonly string gateway = ConfigurationManager.AppSettings["AlipayGateway"] ?? "https://openapi-sandbox.dl.alipaydev.com/gateway.do";
+        private readonly string appId = ConfigurationManager.AppSettings["AlipayAppId"] ?? string.Empty;
+        private readonly string merchantPrivateKeyXml = ConfigurationManager.AppSettings["AlipayMerchantPrivateKeyXml"] ?? string.Empty;
+        private readonly string alipayPublicKeyXml = ConfigurationManager.AppSettings["AlipayPublicKeyXml"] ?? string.Empty;
+        private readonly string notifyUrl = ConfigurationManager.AppSettings["AlipayNotifyUrl"] ?? string.Empty;
+        private readonly string returnUrl = ConfigurationManager.AppSettings["AlipayReturnUrl"] ?? string.Empty;
+
+        public bool IsConfigured
+        {
+            get { return !string.IsNullOrWhiteSpace(appId) && !string.IsNullOrWhiteSpace(merchantPrivateKeyXml); }
+        }
+
+        public string BuildPaymentForm(string orderNo, decimal amount, string subject)
+        {
+            var parameters = new SortedDictionary<string, string>
+            {
+                { "app_id", appId },
+                { "method", "alipay.trade.page.pay" },
+                { "format", "JSON" },
+                { "charset", "utf-8" },
+                { "sign_type", "RSA2" },
+                { "timestamp", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") },
+                { "version", "1.0" },
+                { "biz_content", "{\"out_trade_no\":\"" + JsonEscape(orderNo) + "\",\"product_code\":\"FAST_INSTANT_TRADE_PAY\",\"total_amount\":\"" + amount.ToString("0.00") + "\",\"subject\":\"" + JsonEscape(subject) + "\"}" }
+            };
+
+            if (!string.IsNullOrWhiteSpace(notifyUrl))
+            {
+                parameters.Add("notify_url", notifyUrl);
+            }
+            if (!string.IsNullOrWhiteSpace(returnUrl))
+            {
+                parameters.Add("return_url", returnUrl);
+            }
+
+            parameters.Add("sign", Sign(BuildSignContent(parameters)));
+
+            var html = new StringBuilder();
+            html.Append("<form id=\"alipaySubmit\" name=\"alipaySubmit\" action=\"").Append(HttpUtility.HtmlAttributeEncode(gateway)).Append("\" method=\"post\">");
+            foreach (var item in parameters)
+            {
+                html.Append("<input type=\"hidden\" name=\"").Append(HttpUtility.HtmlAttributeEncode(item.Key)).Append("\" value=\"").Append(HttpUtility.HtmlAttributeEncode(item.Value)).Append("\" />");
+            }
+            html.Append("</form><script>document.getElementById('alipaySubmit').submit();</script>");
+            return html.ToString();
+        }
+
+        public bool VerifyCallback(NameValueCollection values)
+        {
+            string sign = values["sign"];
+            if (string.IsNullOrWhiteSpace(sign))
+            {
+                return false;
+            }
+
+            var parameters = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (string key in values.Keys)
+            {
+                if (string.IsNullOrWhiteSpace(key) || key == "sign" || key == "sign_type")
+                {
+                    continue;
+                }
+                parameters[key] = values[key];
+            }
+
+            return Verify(BuildSignContent(parameters), sign);
+        }
+
+        private string Sign(string content)
+        {
+            using (var rsa = new RSACryptoServiceProvider())
+            {
+                rsa.FromXmlString(merchantPrivateKeyXml);
+                byte[] data = Encoding.UTF8.GetBytes(content);
+                byte[] signature = rsa.SignData(data, CryptoConfig.MapNameToOID("SHA256"));
+                return Convert.ToBase64String(signature);
+            }
+        }
+
+        private bool Verify(string content, string sign)
+        {
+            if (string.IsNullOrWhiteSpace(alipayPublicKeyXml))
+            {
+                return false;
+            }
+
+            using (var rsa = new RSACryptoServiceProvider())
+            {
+                rsa.FromXmlString(alipayPublicKeyXml);
+                byte[] data = Encoding.UTF8.GetBytes(content);
+                byte[] signature = Convert.FromBase64String(sign);
+                return rsa.VerifyData(data, CryptoConfig.MapNameToOID("SHA256"), signature);
+            }
+        }
+
+        private static string BuildSignContent(SortedDictionary<string, string> parameters)
+        {
+            var builder = new StringBuilder();
+            foreach (var item in parameters)
+            {
+                if (string.IsNullOrEmpty(item.Value))
+                {
+                    continue;
+                }
+                if (builder.Length > 0)
+                {
+                    builder.Append("&");
+                }
+                builder.Append(item.Key).Append("=").Append(item.Value);
+            }
+            return builder.ToString();
+        }
+
+        private static string JsonEscape(string value)
+        {
+            return (value ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"");
+        }
+    }
+}
